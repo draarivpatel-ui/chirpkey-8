@@ -748,7 +748,7 @@ test('frame-map preamble chips meet WCAG 4.5:1 contrast against chip text', () =
   }
 });
 
-const VERIFIED_TEST_COUNT = 417;
+const VERIFIED_TEST_COUNT = 683;
 test('README states the exact verified test count', () => {
   const m = read('README.md').match(/(\d+)\s+(?:automated\s+)?tests/i);
   assert.ok(m, 'README must state the test count');

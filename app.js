@@ -384,6 +384,260 @@ $('drift').addEventListener('input', () => { const d = Number($('drift').value);
 window.addEventListener('resize', () => { if (wb.last) { drawWave(wb.last.wave, wb.last.res); drawGoertzel(wb.last.res, null); drawSpectro(wb.last.wave); } });
 transmit();
 
+// ---------------- Link-budget & operating-envelope lab ----------------
+// Drives the same Goertzel + CRC-8 engine as the workbench across fixed
+// channel conditions and a 5x5 SNR x clock-drift grid, then stamps one
+// canonical SHA-256 digest over the results for the export bar. Loads lazily:
+// if fsk-lab.js is absent the section simply stays hidden.
+const LAB_TONE = { preamble: '#75857e', sync: '#f2b675', payload: '#c8ec86', crc: '#e4ce8b' };
+async function initLab() {
+  const root = $('lab');
+  if (!root) return;
+  let L;
+  try { L = await import('./fsk-lab.js'); }
+  catch { root.hidden = true; return; }
+  root.hidden = false;
+
+  const restored = L.decodeCkHash(location.hash);
+  const lab = {
+    state: restored.ok ? restored.state : { ...L.LAB_DEFAULTS },
+    channels: [], envelope: null, selected: null, selectedCell: null, runId: 0,
+  };
+  if (restored.ok) history.replaceState(null, '', L.encodeCkHash(lab.state));
+
+  for (const c of L.LAB_CHANNELS) $('lab-channel').append(new Option(c.label, c.key));
+  $('lab-channel').append(new Option('Custom channel', 'custom'));
+  const applyControls = () => {
+    $('lab-channel').value = lab.state.channel;
+    $('lab-snr').value = lab.state.snrDb;
+    $('lab-drift').value = lab.state.driftPct;
+    $('lab-sr').value = String(lab.state.sampleRate);
+    $('lab-jam').value = lab.state.attackBit;
+  };
+  const readControls = () => L.normalizeLabState({
+    channel: $('lab-channel').value, snrDb: Number($('lab-snr').value),
+    driftPct: Number($('lab-drift').value), sampleRate: Number($('lab-sr').value),
+    attackBit: Number($('lab-jam').value),
+  });
+  const labStatus = (text, cls = '') => { const s = $('lab-status'); s.textContent = text; s.className = `wb-verdict ${cls}`; };
+  const nextTick = () => new Promise(r => setTimeout(r, 0));
+  const fmtDrift = d => `${d > 0 ? '+' : ''}${d}%`;
+
+  function channelRow(spec) {
+    const tr = document.createElement('tr');
+    tr.tabIndex = 0; tr.dataset.channel = spec.key; tr.setAttribute('aria-selected', 'false');
+    for (const text of [spec.label, spec.snrDb, fmtDrift(spec.driftPct)]) {
+      const td = document.createElement('td'); td.textContent = text; tr.append(td);
+    }
+    for (const name of ['pre', 'sync', 'crc', 'margin', 'verdict']) {
+      const td = document.createElement('td'); td.dataset.cell = name; td.textContent = '…'; tr.append(td);
+    }
+    const choose = () => { if (lab.channels.length) selectChannel(spec.key); };
+    tr.addEventListener('click', choose);
+    tr.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); choose(); } });
+    return tr;
+  }
+  function fillChannelRow(r) {
+    const tr = $(`lab-channels`).querySelector(`tr[data-channel="${r.key}"]`);
+    if (!tr) return;
+    tr.querySelector('[data-cell=pre]').textContent = `${r.preambleMatches}/4`;
+    tr.querySelector('[data-cell=sync]').textContent = r.syncOk ? 'yes' : 'no';
+    tr.querySelector('[data-cell=crc]').textContent = r.crcOk ? 'pass' : 'fail';
+    tr.querySelector('[data-cell=margin]').textContent = Number.isFinite(r.minMarginDb) ? r.minMarginDb.toFixed(1) : 'n/a';
+    const chip = document.createElement('span');
+    chip.className = `verdict-chip v-${r.verdict}`;
+    chip.textContent = r.verdict === 'no-frame' ? 'no frame' : r.verdict === 'crc-pass' ? 'crc pass' : r.verdict === 'crc-rejected' ? 'crc reject' : r.verdict;
+    const td = tr.querySelector('[data-cell=verdict]'); td.replaceChildren(chip);
+  }
+  function selectChannel(key) {
+    lab.selected = lab.channels.find(c => c.key === key) ?? null;
+    $(`lab-channels`).querySelectorAll('tr').forEach(tr => tr.setAttribute('aria-selected', String(tr.dataset.channel === key)));
+    if (lab.selected) {
+      renderMargin(lab.selected.symbols, lab.selected.truthBits);
+      const c = lab.selected;
+      $('lab-cell-detail').textContent = `${c.label}: seq ${c.sequence >= 0 ? c.sequence : 'none'}, payload ${c.payloadMatch ? 'exact match' : 'mismatch'}, worst bit margin ${Number.isFinite(c.minMarginDb) ? c.minMarginDb.toFixed(1) + ' dB' : 'n/a'}, ${c.jammedBits.length ? `jammed bits ${c.jammedBits.join(',')}` : 'no bits flipped'}.`;
+    }
+  }
+
+  // SVG heatmap: rows = SNR top (20) to bottom (-6), cols = drift -3.5..+3.5.
+  const heat = { x0: 44, y0: 14, w: 60, h: 38, gx: 3, gy: 3, nodes: new Map() };
+  const heatKey = (s, d) => `${s}|${d}`;
+  function heatSkeleton() {
+    const svgRoot = $('lab-heat'); svgRoot.replaceChildren(); heat.nodes.clear();
+    L.ENVELOPE_DRIFTS.forEach((d, i) => svgRoot.append(svg('text', { x: heat.x0 + i * (heat.w + heat.gx) + heat.w / 2, y: 10, 'text-anchor': 'middle', class: 'axis' }, fmtDrift(d))));
+    L.ENVELOPE_SNRS.forEach((s, i) => svgRoot.append(svg('text', { x: 40, y: heat.y0 + i * (heat.h + heat.gy) + heat.h / 2 + 3, 'text-anchor': 'end', class: 'axis' }, `${s} dB`)));
+    L.ENVELOPE_SNRS.forEach((snrDb, row) => L.ENVELOPE_DRIFTS.forEach((driftPct, col) => {
+      const x = heat.x0 + col * (heat.w + heat.gx), y = heat.y0 + row * (heat.h + heat.gy);
+      const rect = svg('rect', { class: 'cell cell-running', x, y, width: heat.w, height: heat.h, rx: 4, tabindex: 0, role: 'button', 'aria-label': `SNR ${snrDb} dB, drift ${fmtDrift(driftPct)}: computing` });
+      rect.dataset.snr = snrDb; rect.dataset.drift = driftPct;
+      const text = svg('text', { x: x + heat.w / 2, y: y + heat.h / 2 + 4, 'text-anchor': 'middle', 'font-size': 11 }, '…');
+      const open = () => { if (lab.envelope) selectCell(snrDb, driftPct); };
+      rect.addEventListener('click', open);
+      rect.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); open(); } });
+      heat.nodes.set(heatKey(snrDb, driftPct), { rect, text });
+      svgRoot.append(rect, text);
+    }));
+  }
+  function fillHeatCell(c) {
+    const node = heat.nodes.get(heatKey(c.snrDb, c.driftPct));
+    if (!node) return;
+    const cls = c.verdict === 'verified' ? 'cell-verified' : c.verdict === 'crc-pass' ? 'cell-crc-pass' : 'cell-rejected';
+    node.rect.setAttribute('class', `cell ${cls}`);
+    node.rect.setAttribute('aria-label', `SNR ${c.snrDb} dB, drift ${fmtDrift(c.driftPct)}: ${c.verdict}, ${c.crcOk ? 'CRC pass' : 'CRC fail'}, margin ${Number.isFinite(c.minMarginDb) ? c.minMarginDb.toFixed(1) : 'none'} dB`);
+    node.text.textContent = c.ok ? (Number.isFinite(c.minMarginDb) ? c.minMarginDb.toFixed(0) : 'ok') : 'x';
+  }
+  function selectCell(snrDb, driftPct) {
+    const c = lab.envelope.cells.find(x => x.snrDb === snrDb && x.driftPct === driftPct);
+    if (!c) return;
+    lab.selectedCell = c;
+    [...$('lab-heat').querySelectorAll('rect.cell')].forEach(r => r.classList.toggle('cell-selected', Number(r.dataset.snr) === snrDb && Number(r.dataset.drift) === driftPct));
+    renderMargin(c.symbols, null);
+    $('lab-cell-detail').textContent = `SNR ${c.snrDb} dB, drift ${fmtDrift(c.driftPct)}: ${c.verdict}${c.ok ? `, seq ${c.sequence}` : ` (${c.reason || 'clean fail-closed'})`}, CRC-8 ${c.crcOk ? 'pass' : 'fail'}, sync ${c.syncOk ? 'acquired' : 'not acquired'}, worst margin ${Number.isFinite(c.minMarginDb) ? c.minMarginDb.toFixed(1) + ' dB' : 'n/a'}.`;
+  }
+
+  function renderMargin(symbols, truthBits) {
+    const svgRoot = $('lab-margin'); svgRoot.replaceChildren();
+    lab.selectedBit = null;
+    if (!symbols || !symbols.length) {
+      svgRoot.append(svg('text', { x: 180, y: 50, 'text-anchor': 'middle' }, 'no symbols decoded'));
+      return;
+    }
+    const maxM = Math.max(6, ...symbols.map(s => Number.isFinite(s.marginDb) ? s.marginDb : 0));
+    const bw = 360 / symbols.length;
+    symbols.forEach((s, i) => {
+      const h = Math.min(84, Math.max(3, s.marginDb / maxM * 84));
+      const wrong = truthBits && truthBits[i] !== undefined && truthBits[i] !== s.bit;
+      const rect = svg('rect', { class: 'bar', x: i * bw + .4, y: 92 - h, width: Math.max(1, bw - .8), height: h,
+        fill: wrong ? '#e0705c' : LAB_TONE[s.role] || '#75857e', tabindex: 0, role: 'button',
+        'aria-label': `bit ${i}, ${s.role}: decoded ${s.bit}, margin ${s.marginDb.toFixed(1)} dB` });
+      rect.dataset.bit = i;
+      const open = () => selectBit(i);
+      rect.addEventListener('click', open);
+      rect.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); open(); } });
+      svgRoot.append(rect);
+    });
+  }
+  function selectBit(i) {
+    const src = lab.selectedCell ?? lab.selected;
+    const s = src?.symbols?.[i];
+    if (!s) return;
+    lab.selectedBit = i;
+    [...$('lab-margin').querySelectorAll('rect.bar')].forEach(r => r.classList.toggle('bit-selected', Number(r.dataset.bit) === i));
+    $('lab-bit-detail').textContent = `bit ${i} (${s.role}): decoded ${s.bit}, mark ${s.mark.toExponential(2)} vs space ${s.space.toExponential(2)}, decision margin ${s.marginDb.toFixed(1)} dB.`;
+  }
+
+  function refreshExport() {
+    const stamped = L.stampedBrief(lab.state, lab.channels, lab.envelope);
+    lab.stamped = stamped;
+    $('lab-digest').textContent = `SHA-256 audit digest ${stamped.digest} covers every channel row and all ${stamped.brief.envelope.total} envelope cells.`;
+    $('lab-link').value = `${location.href.split('#')[0]}${L.encodeCkHash(lab.state)}`;
+  }
+
+  async function recompute() {
+    const id = ++lab.runId;
+    lab.channels = []; lab.envelope = null; lab.selectedCell = null; lab.stamped = null; lab.selected = null; lab.selectedBit = null;
+    $('lab-channels').replaceChildren(...L.LAB_CHANNELS.map(channelRow));
+    heatSkeleton(); renderMargin(null);
+    $('lab-cell-detail').textContent = 'Select a heatmap cell for its exact decode.';
+    $('lab-bit-detail').textContent = 'Select a margin bar for its mark and space energies.';
+    $('lab-digest').textContent = ''; $('lab-verify-out').textContent = '';
+    labStatus('Running the five-channel comparator…');
+    for (const spec of L.LAB_CHANNELS) {
+      if (id !== lab.runId) return;
+      const r = L.runChannel(spec.key, lab.state);
+      lab.channels.push(r); fillChannelRow(r);
+      await nextTick();
+    }
+    labStatus('Sweeping the 5 x 5 SNR x drift envelope…');
+    const cells = [];
+    for (const snrDb of L.ENVELOPE_SNRS) for (const driftPct of L.ENVELOPE_DRIFTS) {
+      if (id !== lab.runId) return;
+      const c = L.runEnvelopeCell(snrDb, driftPct, lab.state);
+      cells.push(c); fillHeatCell(c);
+      labStatus(`Sweeping the SNR x drift envelope, cell ${cells.length}/25…`);
+      await nextTick();
+    }
+    lab.envelope = { cells, verified: cells.filter(c => c.ok).length, total: cells.length,
+      falsePositives: cells.filter(c => c.ok && !c.payloadMatch).length };
+    if (lab.state.channel === 'custom') renderMargin(null);
+    else selectChannel(lab.state.channel);
+    refreshExport();
+    labStatus(`Envelope done: ${lab.envelope.verified}/25 cells verified, ${lab.envelope.falsePositives} false positives`, 'ok');
+  }
+
+  for (const id of ['lab-channel', 'lab-snr', 'lab-drift', 'lab-sr', 'lab-jam']) {
+    $(id).addEventListener('change', () => {
+      const r = readControls();
+      if (!r.ok) { labStatus(`Invalid lab state: ${r.reason}`, 'fail'); return; }
+      lab.state = r.state;
+      history.replaceState(null, '', L.encodeCkHash(lab.state));
+      recompute();
+    });
+  }
+  $('lab-load-channel').addEventListener('click', () => {
+    const c = lab.selected
+      ?? (lab.state.channel === 'custom' ? L.labChannelSpec('custom', lab.state) : lab.channels.find(x => x.key === lab.state.channel))
+      ?? lab.channels[0];
+    if (!c) return;
+    $('snr').value = Math.max(-10, Math.min(35, Math.round(c.snrDb)));
+    $('snr-out').textContent = `${$('snr').value} dB SNR`;
+    $('drift').value = Math.max(-3, Math.min(3, c.driftPct));
+    const dv = Number($('drift').value);
+    $('drift-out').textContent = dv === 0 ? 'nominal' : `${dv > 0 ? '+' : ''}${dv}%`;
+    $('tamper').checked = c.jamBit >= 0;
+    transmit();
+    $('workbench').scrollIntoView({ block: 'start' });
+  });
+  const download = (name, text, type) => {
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(new Blob([text], { type }));
+    a.download = name; a.click();
+    setTimeout(() => URL.revokeObjectURL(a.href), 5000);
+  };
+  const needResults = () => { if (!lab.stamped) { $('lab-verify-out').textContent = 'Wait for the envelope sweep to finish first.'; return false; } return true; };
+  $('lab-dl-json').addEventListener('click', () => { if (needResults()) download('chirpkey8-lab-brief.json', L.exportJSON(lab.stamped), 'application/json'); });
+  $('lab-dl-csv').addEventListener('click', () => { if (needResults()) download('chirpkey8-lab-brief.csv', L.exportCSV(lab.stamped), 'text/csv'); });
+  $('lab-dl-md').addEventListener('click', () => { if (needResults()) download('chirpkey8-lab-brief.md', L.exportMarkdown(lab.stamped), 'text/markdown'); });
+  $('lab-copy-link').addEventListener('click', async () => {
+    const link = $('lab-link').value;
+    try {
+      await navigator.clipboard.writeText(link);
+      $('lab-verify-out').textContent = 'Share link copied to the clipboard.';
+    } catch {
+      $('lab-link').select();
+      try { document.execCommand('copy'); $('lab-verify-out').textContent = 'Share link copied to the clipboard.'; }
+      catch { $('lab-verify-out').textContent = 'Clipboard blocked by the browser; the link is selected for copying.'; }
+    }
+  });
+  $('lab-verify').addEventListener('click', () => {
+    if (!needResults()) return;
+    const good = L.verifyStampedBrief(L.exportJSON(lab.stamped));
+    const bad = L.verifyStampedBrief(L.tamperBrief(L.exportJSON(lab.stamped)));
+    $('lab-verify-out').textContent = `Untouched brief: ${good.ok ? 'digest verified' : `FAILED (${good.reason})`}. Tampered copy: ${bad.ok ? 'still verified, unexpected' : `rejected (${bad.reason})`}.`;
+  });
+  $('lab-selftest').addEventListener('click', async () => {
+    const btn = $('lab-selftest'); btn.disabled = true;
+    $('lab-selftest-out').textContent = 'Running deterministic self-tests…';
+    await nextTick();
+    const t0 = performance.now();
+    const results = L.runSelfTests();
+    const pass = results.filter(r => r.pass).length;
+    $('lab-selftest-out').textContent = `${pass}/${results.length} in-page self-tests passing in ${((performance.now() - t0) / 1000).toFixed(1)} s.`;
+    const list = $('lab-selftest-list'); list.replaceChildren();
+    for (const r of results) {
+      const li = document.createElement('li');
+      li.className = r.pass ? 'pass' : 'fail';
+      li.textContent = `${r.pass ? 'PASS' : 'FAIL'} ${r.name}${r.pass ? '' : ` (${r.detail})`}`;
+      list.append(li);
+    }
+    btn.disabled = false;
+  });
+
+  applyControls();
+  recompute();
+}
+initLab().catch(() => { const root = $('lab'); if (root) root.hidden = true; });
+
 $('load-kicanvas').addEventListener('click', async () => {
   const button = $('load-kicanvas'); button.disabled = true; $('kicanvas-status').textContent = 'Loading optional external KiCanvas engine…';
   try {

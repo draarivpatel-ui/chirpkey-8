@@ -38,6 +38,44 @@
       <p class="wb-truth" id="wb-truth"></p>
     </section>
 
+    <section id="lab" class="lab" aria-label="Link-budget and operating-envelope lab" hidden>
+      <div class="wb-head"><h2>Link-budget and envelope lab</h2><p id="lab-status" class="wb-verdict" role="status" aria-live="polite">Preparing the acoustic link budget…</p></div>
+      <div class="lab-grid">
+        <div class="lab-left">
+          <fieldset class="wb-opts"><legend>Lab state, mirrored in the share link</legend>
+            <label class="lab-field">Channel preset <select id="lab-channel"></select></label>
+            <label class="lab-field">SNR dB <input id="lab-snr" type="number" min="-40" max="40" step="1" value="20"></label>
+            <label class="lab-field">Clock drift % <input id="lab-drift" type="number" min="-5" max="5" step="0.5" value="0"></label>
+            <label class="lab-field">Sample rate <select id="lab-sr"><option value="16000">16000</option><option value="22050">22050</option><option value="44100">44100</option><option value="48000">48000</option></select></label>
+            <label class="lab-field">Attack bit index <input id="lab-jam" type="number" min="-1" max="87" step="1" value="-1"></label>
+          </fieldset>
+          <div class="table-scroll"><table class="lab-table"><caption>Five deterministic channel conditions through the real Goertzel and CRC-8 decoder, fixed seeds, same numbers on every load.</caption><thead><tr><th scope="col">Channel</th><th scope="col">SNR dB</th><th scope="col">Drift</th><th scope="col">Preamble</th><th scope="col">Sync</th><th scope="col">CRC-8</th><th scope="col">Margin dB</th><th scope="col">Verdict</th></tr></thead><tbody id="lab-channels"></tbody></table></div>
+          <button id="lab-load-channel" type="button">Load channel into workbench</button>
+        </div>
+        <div class="lab-right">
+          <svg id="lab-heat" class="lab-heat" viewBox="0 0 360 236" role="group" aria-label="Five by five SNR by clock-drift operating envelope heatmap"></svg>
+          <p id="lab-cell-detail" class="lab-detail">Select a heatmap cell for its exact decode.</p>
+          <svg id="lab-margin" class="lab-margin" viewBox="0 0 360 96" role="group" aria-label="Per-bit Goertzel decision margin strip"></svg>
+          <p id="lab-bit-detail" class="lab-detail">Select a margin bar for its mark and space energies.</p>
+        </div>
+      </div>
+      <div class="lab-export">
+        <button id="lab-dl-json" type="button">Download JSON</button>
+        <button id="lab-dl-csv" type="button">Download CSV</button>
+        <button id="lab-dl-md" type="button">Download Markdown</button>
+        <button id="lab-copy-link" type="button">Copy #ck= share link</button>
+        <button id="lab-verify" type="button">Verify or tamper demo</button>
+        <input id="lab-link" type="text" readonly aria-label="Share link for this lab state">
+      </div>
+      <p id="lab-digest" class="lab-detail lab-digest"></p>
+      <p id="lab-verify-out" class="lab-detail"></p>
+      <div class="lab-selftest">
+        <button id="lab-selftest" type="button">Run in-page self-tests</button>
+        <p id="lab-selftest-out" class="lab-detail"></p>
+        <ol id="lab-selftest-list" class="lab-selftest-list"></ol>
+      </div>
+    </section>
+
     <p id="status" role="status" aria-live="polite">Loading the actual KiCad source files…</p>
     <section id="explorer" class="explorer" aria-label="Design explorer" hidden>
       <div class="tab-bar" role="tablist" aria-label="Design views">
