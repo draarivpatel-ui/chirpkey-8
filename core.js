@@ -152,6 +152,9 @@ export function synthesize(bits, opts = {}) {
     freqScale = 1, clockDrift = 0, leadSec = 0.05, trailSec = 0.05,
     firmwareCarriers = true, proto = FSK,
   } = opts;
+  if (!Number.isFinite(sampleRate) || sampleRate <= 0) throw new RangeError('sampleRate must be positive and finite');
+  if (!Number.isFinite(amplitude) || amplitude < 0) throw new RangeError('amplitude must be nonnegative and finite');
+  if (!Number.isFinite(clockDrift) || clockDrift <= -0.9) throw new RangeError('clockDrift outside the physically modelled range');
   const base = h => (firmwareCarriers ? carrierHz(h, proto.fcpuHz).hz : h) * freqScale * (1 + clockDrift);
   const markHz = base(proto.markHz), spaceHz = base(proto.spaceHz);
   const symLen = Math.max(4, Math.round(sampleRate * proto.symbolMs / 1000 / (1 + clockDrift)));
@@ -214,6 +217,8 @@ const emptyDecode = reason => ({ ok: false, verified: false, reason, bits: [], s
 // an intact preamble (perfect reception).
 export function decodeFrame(samples, opts = {}) {
   const { sampleRate = 48000, proto = FSK, firmwareCarriers = true } = opts;
+  if (!samples || typeof samples.length !== 'number') return emptyDecode('signal-invalid');
+  if (!Number.isFinite(sampleRate) || sampleRate <= 0) return emptyDecode('sample-rate-invalid');
   const markHz = firmwareCarriers ? carrierHz(proto.markHz, proto.fcpuHz).hz : proto.markHz;
   const spaceHz = firmwareCarriers ? carrierHz(proto.spaceHz, proto.fcpuHz).hz : proto.spaceHz;
   const symLen = Math.round(sampleRate * proto.symbolMs / 1000);
@@ -450,8 +455,9 @@ export function attackBit(samples, bitIndex, o) {
   const { lead, symLen, sampleRate, amplitude = 1.2, proto = FSK } = o;
   const markHz = o.markHz ?? carrierHz(proto.markHz, proto.fcpuHz).hz;
   const spaceHz = o.spaceHz ?? carrierHz(proto.spaceHz, proto.fcpuHz).hz;
+  if (!Number.isInteger(bitIndex) || bitIndex < 0) throw new Error('attackBit out of range');
   const off = lead + bitIndex * symLen;
-  if (off < 0 || off >= samples.length) throw new Error('attackBit out of range');
+  if (off < 0 || off + symLen > samples.length) throw new Error('attackBit out of range');
   const flipTo = goertzelEnergy(samples, off, symLen, markHz, sampleRate) > goertzelEnergy(samples, off, symLen, spaceHz, sampleRate) ? spaceHz : markHz;
   const out = Float32Array.from(samples);
   for (let i = 0; i < symLen && off + i < out.length; i++) out[off + i] += amplitude * Math.sin(2 * Math.PI * flipTo * i / sampleRate);

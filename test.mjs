@@ -765,7 +765,30 @@ test('frame-map preamble chips meet WCAG 4.5:1 contrast against chip text', () =
   }
 });
 
-const VERIFIED_TEST_COUNT = 685;
+
+test('hostile acoustic inputs fail closed instead of throwing or allocating garbage', () => {
+  assert.equal(decodeFrame(null, { sampleRate: FS }).reason, 'signal-invalid');
+  assert.equal(decodeFrame(undefined, { sampleRate: FS }).reason, 'signal-invalid');
+  assert.equal(decodeFrame(synthBits(4).samples, { sampleRate: NaN }).reason, 'sample-rate-invalid');
+  assert.equal(decodeFrame(synthBits(4).samples, { sampleRate: 0 }).reason, 'sample-rate-invalid');
+});
+
+test('synthesize rejects physically impossible clock and amplitude domains', () => {
+  const bits = frameBits(frame(3));
+  for (const opts of [
+    { sampleRate: 0 }, { sampleRate: NaN }, { amplitude: -1 }, { amplitude: Infinity },
+    { clockDrift: -1 }, { clockDrift: -0.91 }, { clockDrift: NaN },
+  ]) assert.throws(() => synthesize(bits, { sampleRate: FS, ...opts }), RangeError);
+});
+
+test('attackBit rejects fractional, negative and partial tail symbols', () => {
+  const s = synthBits(8);
+  for (const bit of [-1, 1.5, NaN]) assert.throws(() => attackBit(s.samples, bit, s), /out of range/);
+  const lastFullIndex = Math.floor((s.samples.length - s.lead) / s.symLen) - 1;
+  assert.throws(() => attackBit(s.samples, lastFullIndex + 1, s), /out of range/);
+});
+
+const VERIFIED_TEST_COUNT = 688;
 test('README states the exact verified test count', () => {
   const m = read('README.md').match(/(\d+)\s+(?:automated\s+)?tests/i);
   assert.ok(m, 'README must state the test count');

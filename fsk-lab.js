@@ -184,7 +184,7 @@ export function labChannelSpec(channelKey, state = LAB_DEFAULTS) {
       : preset.jamBit };
   }
   if (channelKey === 'custom') {
-    return { key: 'custom', label: 'Custom channel', snrDb: state.snrDb, driftPct: state.driftPct,
+    return { key: 'custom', label: 'Custom channel', snrDb: state.snrDb, driftPct: Number.isFinite(state.driftPct) ? state.driftPct : 9,
       jamBit: state.attackBit, seed: 211 };
   }
   throw new TypeError(`unknown channel ${channelKey}`);
