@@ -644,6 +644,14 @@ test('no smooth-scroll behavior, favicon declared, no tagline under the h1', () 
   assert.equal(headerInner.includes('<p>'), false, 'tagline under the title is not allowed');
 });
 
+test('CSP meta locks the page to self-hosted resources and forbids plugin objects', () => {
+  const m = html.match(/<meta http-equiv="Content-Security-Policy" content="([^"]+)"/);
+  assert.ok(m, 'index.html is missing a Content-Security-Policy meta tag');
+  for (const d of ["default-src 'self'", "script-src 'self'", "object-src 'none'"]) {
+    assert.ok(m[1].includes(d), `CSP is missing ${d}`);
+  }
+});
+
 test('revamp surfaces carry no AI-tool mentions (frozen KiCad artifacts excluded)', () => {
   const pat = /\bAI\b|artificial intelligence|chatgpt|claude|copilot|\bllm\b/i;
   for (const rel of ['index.html', 'README.md', 'app.js', 'core.js', 'firmware/chirpkey8.ino']) {
@@ -748,7 +756,7 @@ test('frame-map preamble chips meet WCAG 4.5:1 contrast against chip text', () =
   }
 });
 
-const VERIFIED_TEST_COUNT = 683;
+const VERIFIED_TEST_COUNT = 684;
 test('README states the exact verified test count', () => {
   const m = read('README.md').match(/(\d+)\s+(?:automated\s+)?tests/i);
   assert.ok(m, 'README must state the test count');
