@@ -652,6 +652,15 @@ test('CSP meta locks the page to self-hosted resources and forbids plugin object
   }
 });
 
+test('no script element loads code from an origin the CSP forbids', () => {
+  const appSrc = read('app.js');
+  const staticSrcs = [...html.matchAll(/<script[^>]+src="([^"]+)"/g)].map(m => m[1]);
+  const dynamicSrcs = [...appSrc.matchAll(/script\.src\s*=\s*['"`]([^'"`]+)['"`]/g)].map(m => m[1]);
+  for (const src of staticSrcs.concat(dynamicSrcs)) {
+    assert.equal(/^https?:\/\//.test(src), false, `script ${src} is outside the self-only CSP script-src`);
+  }
+});
+
 test('revamp surfaces carry no AI-tool mentions (frozen KiCad artifacts excluded)', () => {
   const pat = /\bAI\b|artificial intelligence|chatgpt|claude|copilot|\bllm\b/i;
   for (const rel of ['index.html', 'README.md', 'app.js', 'core.js', 'firmware/chirpkey8.ino']) {
@@ -756,7 +765,7 @@ test('frame-map preamble chips meet WCAG 4.5:1 contrast against chip text', () =
   }
 });
 
-const VERIFIED_TEST_COUNT = 684;
+const VERIFIED_TEST_COUNT = 685;
 test('README states the exact verified test count', () => {
   const m = read('README.md').match(/(\d+)\s+(?:automated\s+)?tests/i);
   assert.ok(m, 'README must state the test count');

@@ -638,20 +638,4 @@ async function initLab() {
 }
 initLab().catch(() => { const root = $('lab'); if (root) root.hidden = true; });
 
-$('load-kicanvas').addEventListener('click', async () => {
-  const button = $('load-kicanvas'); button.disabled = true; $('kicanvas-status').textContent = 'Loading optional external KiCanvas engine…';
-  try {
-    await new Promise((resolve, reject) => {
-      const script = document.createElement('script'); script.type = 'module'; script.src = 'https://kicanvas.org/kicanvas/kicanvas.js';
-      const timeout = setTimeout(() => reject(new Error('KiCanvas network timeout')), 15000);
-      script.onload = () => { clearTimeout(timeout); resolve(); }; script.onerror = () => { clearTimeout(timeout); script.remove(); reject(new Error('KiCanvas network request failed')); };
-      document.head.append(script);
-    });
-    for (const file of ['chirpkey8.kicad_pcb', 'chirpkey8.kicad_sch']) {
-      const embed = document.createElement('kicanvas-embed'); embed.setAttribute('src', new URL(file, import.meta.url).href); embed.setAttribute('controls', 'full');
-      $('kicanvas-host').append(embed);
-    }
-    $('kicanvas-status').textContent = 'KiCanvas engine loaded. Its embedded viewers report their own file-loading errors.';
-  } catch (error) { $('kicanvas-status').textContent = `${error.message}. The local explorer remains available.`; button.disabled = false; }
-});
 start().catch(error => { $('status').textContent = `${error.message}. Serve this folder over HTTP; module fetches do not work reliably from file://.`; });
