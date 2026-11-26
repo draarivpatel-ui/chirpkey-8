@@ -82,8 +82,13 @@ async function start() {
     for (const fp of board.footprints) {
       const group = selectable(svg('g', { class: 'footprint' }), fp.ref);
       const padXs = fp.pads.map(p => p.x), padYs = fp.pads.map(p => p.y);
-      group.append(svg('rect', { x: Math.min(...padXs) - 1, y: Math.min(...padYs) - 1,
-        width: Math.max(...padXs) - Math.min(...padXs) + 2, height: Math.max(...padYs) - Math.min(...padYs) + 2,
+      const minX = Math.min(...padXs) - 1, minY = Math.min(...padYs) - 1;
+      const rawW = Math.max(...padXs) - Math.min(...padXs) + 2, rawH = Math.max(...padYs) - Math.min(...padYs) + 2;
+      const hitW = Math.max(5, rawW), hitH = Math.max(5, rawH);
+      group.append(svg('rect', { class: 'hit', x: minX + rawW / 2 - hitW / 2, y: minY + rawH / 2 - hitH / 2,
+        width: hitW, height: hitH, fill: 'transparent', stroke: 'none' }));
+      group.append(svg('rect', { x: minX, y: minY,
+        width: rawW, height: rawH,
         fill: 'transparent', stroke: '#a9bbb5', 'stroke-width': .12 }));
       for (const pad of fp.pads) {
         if (pad.layers.includes('*.Cu') ? !(front || back) : !pad.layers.some(l => l === 'F.Cu' ? front : l === 'B.Cu' && back)) continue;
@@ -460,7 +465,7 @@ async function initLab() {
   }
 
   // SVG heatmap: rows = SNR top (20) to bottom (-6), cols = drift -3.5..+3.5.
-  const heat = { x0: 44, y0: 14, w: 60, h: 38, gx: 3, gy: 3, nodes: new Map() };
+  const heat = { x0: 44, y0: 14, w: 60, h: 50, gx: 3, gy: 3, nodes: new Map() };
   const heatKey = (s, d) => `${s}|${d}`;
   function heatSkeleton() {
     const svgRoot = $('lab-heat'); svgRoot.replaceChildren(); heat.nodes.clear();
@@ -508,12 +513,8 @@ async function initLab() {
       const h = Math.min(84, Math.max(3, s.marginDb / maxM * 84));
       const wrong = truthBits && truthBits[i] !== undefined && truthBits[i] !== s.bit;
       const rect = svg('rect', { class: 'bar', x: i * bw + .4, y: 92 - h, width: Math.max(1, bw - .8), height: h,
-        fill: wrong ? '#e0705c' : LAB_TONE[s.role] || '#75857e', tabindex: 0, role: 'button',
-        'aria-label': `bit ${i}, ${s.role}: decoded ${s.bit}, margin ${s.marginDb.toFixed(1)} dB` });
+        fill: wrong ? '#e0705c' : LAB_TONE[s.role] || '#75857e' });
       rect.dataset.bit = i;
-      const open = () => selectBit(i);
-      rect.addEventListener('click', open);
-      rect.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); open(); } });
       svgRoot.append(rect);
     });
   }
@@ -522,6 +523,8 @@ async function initLab() {
     const s = src?.symbols?.[i];
     if (!s) return;
     lab.selectedBit = i;
+    const scrub = $('lab-bit');
+    if (scrub && Number(scrub.value) !== i) scrub.value = String(i);
     [...$('lab-margin').querySelectorAll('rect.bar')].forEach(r => r.classList.toggle('bit-selected', Number(r.dataset.bit) === i));
     $('lab-bit-detail').textContent = `bit ${i} (${s.role}): decoded ${s.bit}, mark ${s.mark.toExponential(2)} vs space ${s.space.toExponential(2)}, decision margin ${s.marginDb.toFixed(1)} dB.`;
   }
@@ -539,7 +542,7 @@ async function initLab() {
     $('lab-channels').replaceChildren(...L.LAB_CHANNELS.map(channelRow));
     heatSkeleton(); renderMargin(null);
     $('lab-cell-detail').textContent = 'Select a heatmap cell for its exact decode.';
-    $('lab-bit-detail').textContent = 'Select a margin bar for its mark and space energies.';
+    $('lab-bit-detail').textContent = 'Move the bit inspector for exact mark and space energies.';
     $('lab-digest').textContent = ''; $('lab-verify-out').textContent = '';
     labStatus('Running the five-channel comparator…');
     for (const spec of L.LAB_CHANNELS) {
@@ -564,6 +567,8 @@ async function initLab() {
     refreshExport();
     labStatus(`Envelope done: ${lab.envelope.verified}/25 cells verified, ${lab.envelope.falsePositives} false positives`, 'ok');
   }
+
+  $('lab-bit').addEventListener('input', () => selectBit(Number($('lab-bit').value)));
 
   for (const id of ['lab-channel', 'lab-snr', 'lab-drift', 'lab-sr', 'lab-jam']) {
     $(id).addEventListener('change', () => {

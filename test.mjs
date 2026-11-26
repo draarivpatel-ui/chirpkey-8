@@ -857,7 +857,21 @@ test('attackBit rejects fractional, negative and partial tail symbols', () => {
   assert.throws(() => attackBit(s.samples, lastFullIndex + 1, s), /out of range/);
 });
 
-const VERIFIED_TEST_COUNT = 690;
+test('print, touch-target, and reduced-motion craft regressions stay pinned', () => {
+  const css = read('style.css');
+  assert.match(css, /button,select,input:not\(\[type=checkbox\]\):not\(\[type=radio\]\)\{min-height:44px;min-width:44px\}/);
+  assert.match(css, /\.wb-opts \.check\{min-height:44px;align-items:center\}/);
+  assert.match(css, /@media\(prefers-reduced-motion:reduce\)\{\*,\*::before,\*::after\{animation-duration:\.01ms!important/);
+  assert.match(css, /@page\{margin:12mm;background:#fff\}/);
+  assert.match(css, /@media print\{[\s\S]*nav,button,input,select,textarea[\s\S]*display:none!important/);
+  assert.match(css, /\.explorer,\.workbench,\.lab,\.byte,\.wb-controls,\.viz-block,\.lab-left,\.lab-right,tr\{break-inside:avoid/);
+  assert.match(css, /input\[type=checkbox\]\{appearance:none/);
+  assert.match(css, /\.tab-bar button\{border:1px solid #617770\}/);
+  assert.match(read('index.html'), /id="lab-bit" type="range" min="0" max="87"/);
+  assert.match(read('app.js'), /lab-bit'\)\.addEventListener\('input'/);
+});
+
+const VERIFIED_TEST_COUNT = 691;
 test('README states the exact verified test count', () => {
   const m = read('README.md').match(/(\d+)\s+(?:automated\s+)?tests/i);
   assert.ok(m, 'README must state the test count');

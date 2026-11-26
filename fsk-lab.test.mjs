@@ -602,7 +602,9 @@ test('lab styles reuse the shared design tokens, no stray palette', () => {
   for (const cls of ['.lab-heat', '.lab-margin', '.lab-export', '.verdict-chip', '.cell-verified', '.cell-rejected', '.lab-selftest-list']) {
     assert.ok(cssSrc.includes(cls), `missing ${cls} in style.css`);
   }
-  const labCss = cssSrc.slice(cssSrc.indexOf('\n.lab{'));
+  const labStart = cssSrc.indexOf('\n.lab{');
+  const labEnd = cssSrc.indexOf('\n/* touch targets and print output */');
+  const labCss = cssSrc.slice(labStart, labEnd === -1 ? undefined : labEnd);
   for (const m of labCss.matchAll(/#[0-9a-fA-F]{6}\b/g)) {
     const hex = m[0].toLowerCase();
     assert.ok(['#101719', '#182225', '#324348', '#e6eee9', '#a9bbb5', '#c8ec86', '#f2b675', '#75b8ee',

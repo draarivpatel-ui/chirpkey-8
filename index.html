@@ -54,10 +54,11 @@
           <button id="lab-load-channel" type="button">Load channel into workbench</button>
         </div>
         <div class="lab-right">
-          <svg id="lab-heat" class="lab-heat" viewBox="0 0 360 236" role="group" aria-label="Five by five SNR by clock-drift operating envelope heatmap"></svg>
+          <svg id="lab-heat" class="lab-heat" viewBox="0 0 360 286" role="group" aria-label="Five by five SNR by clock-drift operating envelope heatmap"></svg>
           <p id="lab-cell-detail" class="lab-detail">Select a heatmap cell for its exact decode.</p>
           <svg id="lab-margin" class="lab-margin" viewBox="0 0 360 96" role="group" aria-label="Per-bit Goertzel decision margin strip"></svg>
-          <p id="lab-bit-detail" class="lab-detail">Select a margin bar for its mark and space energies.</p>
+          <label class="bit-scrub" for="lab-bit">Bit inspector <input id="lab-bit" type="range" min="0" max="87" step="1" value="0"></label>
+          <p id="lab-bit-detail" class="lab-detail">Move the bit inspector for exact mark and space energies.</p>
         </div>
       </div>
       <div class="lab-export">
