@@ -289,6 +289,12 @@ test('CRC-8/SMBUS matches the published 0xF4 check vector', () => {
   assert.equal(crc8([...'123456789'].map(c => c.charCodeAt(0))), 0xF4);
 });
 
+test('crc8 rejects non-byte input instead of silently coercing', () => {
+  for (const bad of ['123456789', [256], [-1], [1.5], [NaN], null]) {
+    assert.throws(() => crc8(bad), /byte/);
+  }
+});
+
 for (const seq of [0, 1, 7, 42, 127, 200, 255]) {
   test(`encodeFrame(${seq}) appends CRC-8 of the 5-byte payload`, () => {
     const f = frame(seq);
@@ -857,6 +863,20 @@ test('attackBit rejects fractional, negative and partial tail symbols', () => {
   assert.throws(() => attackBit(s.samples, lastFullIndex + 1, s), /out of range/);
 });
 
+test('attackBit fails closed without a valid synth layout', () => {
+  const s = synthBits(8);
+  const bad = [
+    undefined,
+    {},
+    { lead: s.lead, symLen: s.symLen },
+    { lead: -1, symLen: s.symLen, sampleRate: FS },
+    { lead: s.lead, symLen: 0, sampleRate: FS },
+    { lead: s.lead, symLen: s.symLen, sampleRate: NaN },
+    { lead: s.lead, symLen: s.symLen, sampleRate: FS, amplitude: -1 },
+  ];
+  for (const o of bad) assert.throws(() => attackBit(s.samples, 0, o), /synth layout|amplitude/);
+});
+
 test('print, touch-target, and reduced-motion craft regressions stay pinned', () => {
   const css = read('style.css');
   assert.match(css, /button,select,input:not\(\[type=checkbox\]\):not\(\[type=radio\]\)\{min-height:44px;min-width:44px\}/);
@@ -871,7 +891,7 @@ test('print, touch-target, and reduced-motion craft regressions stay pinned', ()
   assert.match(read('app.js'), /lab-bit'\)\.addEventListener\('input'/);
 });
 
-const VERIFIED_TEST_COUNT = 691;
+const VERIFIED_TEST_COUNT = 693;
 test('README states the exact verified test count', () => {
   const m = read('README.md').match(/(\d+)\s+(?:automated\s+)?tests/i);
   assert.ok(m, 'README must state the test count');

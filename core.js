@@ -112,7 +112,14 @@ export const FSK = Object.freeze({
 });
 
 export function crc8(data, crc = FSK.crcInit, poly = FSK.crcPoly) {
-  for (const byte of typeof data === 'number' ? [data] : data) {
+  const bytes = typeof data === 'number' ? [data] : data;
+  if (!bytes || typeof bytes[Symbol.iterator] !== 'function') {
+    throw new TypeError('crc8 expects a byte or an iterable of bytes');
+  }
+  for (const byte of bytes) {
+    if (!Number.isInteger(byte) || byte < 0 || byte > 0xFF) {
+      throw new RangeError('crc8 byte out of range: ' + byte);
+    }
     crc ^= byte & 0xFF;
     for (let b = 0; b < 8; b++) crc = (crc & 0x80) ? ((crc << 1) ^ poly) & 0xFF : (crc << 1) & 0xFF;
   }
@@ -480,9 +487,16 @@ export function decodeFrame(samples, opts = {}) {
 // include the transmitter clock drift, so the burst models a jammer locked
 // onto the same acquisition the decoder runs, not a blind nominal-tone burst.
 export function attackBit(samples, bitIndex, o) {
-  const { lead, symLen, sampleRate, amplitude = 1.2, proto = FSK } = o;
-  const markHz = o.markHz ?? carrierHz(proto.markHz, proto.fcpuHz).hz;
-  const spaceHz = o.spaceHz ?? carrierHz(proto.spaceHz, proto.fcpuHz).hz;
+  const opts = o || {};
+  const { lead, symLen, sampleRate, amplitude = 1.2, proto = FSK } = opts;
+  if (!samples || typeof samples.length !== 'number') throw new TypeError('samples must be an array-like audio buffer');
+  if (!Number.isSafeInteger(lead) || lead < 0 || !Number.isSafeInteger(symLen) || symLen <= 0 ||
+      !Number.isFinite(sampleRate) || sampleRate <= 0) {
+    throw new Error('attackBit requires a valid synth layout');
+  }
+  if (!Number.isFinite(amplitude) || amplitude < 0) throw new RangeError('amplitude must be nonnegative and finite');
+  const markHz = opts.markHz ?? carrierHz(proto.markHz, proto.fcpuHz).hz;
+  const spaceHz = opts.spaceHz ?? carrierHz(proto.spaceHz, proto.fcpuHz).hz;
   if (!Number.isInteger(bitIndex) || bitIndex < 0) throw new Error('attackBit out of range');
   const off = lead + bitIndex * symLen;
   if (off < 0 || off + symLen > samples.length) throw new Error('attackBit out of range');

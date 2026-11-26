@@ -33,11 +33,11 @@ Routed the `32 x 24 mm` (`1.1904 sq in`) two-layer board in `chirpkey8.kicad_pcb
 
 **Total time spent: 2 hours**
 
-# Session 4 | Firmware and KiCanvas verification | 1.5 hours
+# Session 4 | Firmware and KiCanvas viewer link | 1.5 hours
 
-Wrote register-level bare-metal firmware in [`firmware/chirpkey8.ino`](firmware/chirpkey8.ino) for the ATtiny412 (`10 MHz` `CLKCTRL` prescaler from `20 MHz` oscillator fuse) implementing `TCB0` complementary carrier generation, 64-sample startup baseline calibration plus slow idle tracking on `PA6` (`TP1`), `~20 ms` debounced trigger handling on `PA6`/`PA7`, and binary two-tone FSK transmission (`2400 Hz` space, `3600 Hz` mark, `16 ms` symbols MSB-first, `4 x 0x55` preamble, `0xD3` sync byte, `5`-byte payload, and `CRC-8/SMBUS` polynomial `0x07`). Confirmed independent rendering of the repository sources in KiCanvas (`https://kicanvas.org/?github=https://github.com/draarivpatel-ui/chirpkey-8`).
+Wrote register-level bare-metal firmware in [`firmware/chirpkey8.ino`](firmware/chirpkey8.ino) for the ATtiny412 (`10 MHz` `CLKCTRL` prescaler from `20 MHz` oscillator fuse) implementing `TCB0` complementary carrier generation, 64-sample startup baseline calibration plus slow idle tracking on `PA6` (`TP1`), `~20 ms` debounced trigger handling on `PA6`/`PA7`, and binary two-tone FSK transmission (`2400 Hz` space, `3600 Hz` mark, `16 ms` symbols MSB-first, `4 x 0x55` preamble, `0xD3` sync byte, `5`-byte payload, and `CRC-8/SMBUS` polynomial `0x07`). The same sources can be opened in the third-party KiCanvas viewer (`https://kicanvas.org/?github=https://github.com/draarivpatel-ui/chirpkey-8`); its parser currently rejects some shorthand decimals in this pack and logs parse errors, so the local explorer on the project page remains the canonical render.
 
-![Session 4 KiCanvas Verification of ChirpKey-8](assets/session4_kicanvas.png)
+![KiCanvas viewer entry point for ChirpKey-8](assets/session4_kicanvas.png)
 
 **Total time spent: 1.5 hours**
 

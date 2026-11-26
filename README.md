@@ -3,7 +3,7 @@
 **ChirpKey-8** is a compact `32 x 24 mm` (`1.1904 sq in`) two-layer custom PCB and `36 x 28 x 7.6 mm` snap-fit pocket enclosure built around a single 8-pin **Microchip ATtiny412-SSNR** (`SOIC-8`). It combines a solder-mask-covered copper capacitive touch electrode (`PA6` / `TP1`), a tactile transmit button (`PA7` / `SW1`), differential push-pull piezo acoustic FSK drive (`PA1` / `PA2` / `BZ1`), status LED feedback (`PA3` / `D1`), and single-wire UPDI programming plus `3.3 V` power (`PA0` / `J1`).
 
 - **Live Design Explorer:** [https://aariv.xyz/chirpkey-8/](https://aariv.xyz/chirpkey-8/)
-- **KiCanvas Verification:** [Open `chirpkey-8` in KiCanvas](https://kicanvas.org/?github=https://github.com/draarivpatel-ui/chirpkey-8)
+- **KiCanvas Viewer:** [Open `chirpkey-8` in KiCanvas](https://kicanvas.org/?github=https://github.com/draarivpatel-ui/chirpkey-8)
 - **Editable Hardware & CAD Sources:** [`chirpkey8.kicad_pro`](chirpkey8.kicad_pro), [`chirpkey8.kicad_sch`](chirpkey8.kicad_sch), [`chirpkey8.kicad_pcb`](chirpkey8.kicad_pcb), [`gerbers/`](gerbers/), [`chirpkey8-gerbers.zip`](chirpkey8-gerbers.zip), [`cad/chirpkey8_enclosure.step`](cad/chirpkey8_enclosure.step), [`cad/chirpkey8_enclosure.stl`](cad/chirpkey8_enclosure.stl)
 - **Firmware, Tests & BOM:** [`firmware/chirpkey8.ino`](firmware/chirpkey8.ino), [`tools/generate.mjs`](tools/generate.mjs), [`test.mjs`](test.mjs), [`fsk-lab.test.mjs`](fsk-lab.test.mjs), [`bom.csv`](bom.csv), [`bom.json`](bom.json), [`chirpkey8-cpl.csv`](chirpkey8-cpl.csv), [`LICENSE`](LICENSE)
 
@@ -25,9 +25,11 @@ Most microcontroller tokens lean on high-pin-count USB MCUs even when the applic
 
 ![ChirpKey-8 KiCad 8 Schematic](assets/session2_schematic.png)
 
-### 3. Independent KiCanvas Render of Repo Sources
+### 3. KiCanvas Viewer Link
 
-![ChirpKey-8 KiCanvas Verification](assets/session4_kicanvas.png)
+![KiCanvas viewer entry point for ChirpKey-8](assets/session4_kicanvas.png)
+
+The third-party KiCanvas parser currently rejects some shorthand decimals in this pack and may log its own parse errors; the local explorer on the project page is the canonical render.
 
 ### 4. Interactive Pin Budget & Net Inspector
 
@@ -57,7 +59,7 @@ Most microcontroller tokens lean on high-pin-count USB MCUs even when the applic
 node tools/generate.mjs --check
 node --test test.mjs fsk-lab.test.mjs
 ```
-The suite runs 691 automated tests against the live sources: bit-for-bit firmware-to-JavaScript frame parity (parsed straight out of `firmware/chirpkey8.ino`), clean and degraded FSK round-trips (amplitude, leading/trailing silence, `16000`/`22050`/`44100`/`48000` Hz sample rates), AWGN sweeps down to `-10 dB` SNR, symbol-rate-tracked clock-drift tolerance verified to `+/-3.5%` including combined drift-plus-noise seeds, all `80` single-bit corruption classes across the full CRC-protected region plus burst and double-bit errors, all `320` frame-bit mutation rejections against fake CRC-lucky decodes, drift-scaled carrier acquisition, acoustic bit-jamming rejection at nominal and `3.5%` drift, non-finite audio rejection, byte-identical `10`-entry Gerber ZIP verification, `bom.csv`/`bom.json` cross-checks, WCAG chip-contrast invariants, and UI/hygiene invariants. The link-budget lab adds its own `266` checks: FIPS 180-4 SHA-256 known-answer vectors plus `node:crypto` parity at nine block-boundary lengths, the `#ck=` bookmark codec round-tripped for every field and rejected fail-closed on `43` malformed or hostile fragments (duplicate keys, `__proto__`/constructor keys, percent-encoding, out-of-range values), all five channel presets decoded end-to-end, every payload bit (`40` to `79`) and every CRC-byte bit (`80` to `87`) individually jammed and caught, preamble- and sync-region jamming honestly classified as `crc-pass` and `no-frame`, the `25`-cell `SNR x drift` envelope with zero false-positive accepts, drift-lock boundaries at `+3.5%`/`-5%` decode and `+4%`/`-9%` rejection at `16000` Hz, one shared canonical digest verified byte-identical across the on-page fingerprint, JSON export, CSV provenance row and Markdown footer, formula-injection-safe CSV cells, deterministic tamper detection, and lab markup/accessibility invariants.
+The suite runs 693 automated tests against the live sources: bit-for-bit firmware-to-JavaScript frame parity (parsed straight out of `firmware/chirpkey8.ino`), clean and degraded FSK round-trips (amplitude, leading/trailing silence, `16000`/`22050`/`44100`/`48000` Hz sample rates), AWGN sweeps down to `-10 dB` SNR, symbol-rate-tracked clock-drift tolerance verified to `+/-3.5%` including combined drift-plus-noise seeds, all `80` single-bit corruption classes across the full CRC-protected region plus burst and double-bit errors, all `320` frame-bit mutation rejections against fake CRC-lucky decodes, drift-scaled carrier acquisition, acoustic bit-jamming rejection at nominal and `3.5%` drift, non-finite audio rejection, byte-identical `10`-entry Gerber ZIP verification, `bom.csv`/`bom.json` cross-checks, WCAG chip-contrast invariants, and UI/hygiene invariants. The link-budget lab adds its own `266` checks: FIPS 180-4 SHA-256 known-answer vectors plus `node:crypto` parity at nine block-boundary lengths, the `#ck=` bookmark codec round-tripped for every field and rejected fail-closed on `43` malformed or hostile fragments (duplicate keys, `__proto__`/constructor keys, percent-encoding, out-of-range values), all five channel presets decoded end-to-end, every payload bit (`40` to `79`) and every CRC-byte bit (`80` to `87`) individually jammed and caught, preamble- and sync-region jamming honestly classified as `crc-pass` and `no-frame`, the `25`-cell `SNR x drift` envelope with zero false-positive accepts, drift-lock boundaries at `+3.5%`/`-5%` decode and `+4%`/`-9%` rejection at `16000` Hz, one shared canonical digest verified byte-identical across the on-page fingerprint, JSON export, CSV provenance row and Markdown footer, formula-injection-safe CSV cells, deterministic tamper detection, and lab markup/accessibility invariants.
 
 ### Acoustic Workbench
 The site opens on a one-click acoustic workbench. Transmit synthesizes the exact `88`-bit frame the ATtiny412 firmware emits (`2400 Hz` / `3600 Hz` carriers quantized by the real `TCB0.CCMP` timer math, `16 ms` symbols, MSB-first), lets you degrade it with room noise, `+/-3%` MCU clock drift or a single-symbol bit-flip attack, then decodes it in-page with Goertzel symbol detection, symbol-rate tracking and the same `CRC-8/SMBUS` check a laptop microphone receiver would run. The waveform, per-bit Goertzel energy and a `1.6` to `4.4 kHz` spectrogram render live, and the decoded frame map shows every byte field. The speaker button plays the processed signal, noise included.
@@ -90,6 +92,7 @@ Below the workbench, a deterministic lab ([`fsk-lab.js`](fsk-lab.js), loaded laz
 ## Scope & Pre-Fabrication Verification Gate
 
 - **Design package status:** Complete, deterministically generated KiCad 8 schematic/PCB (`338` routed segments, `10` vias), RS-274X Gerber X2 + Excellon archive plus a PCBWay/KiCad centroid CPL ([`chirpkey8-gerbers.zip`](chirpkey8-gerbers.zip)), AP214 STEP + STL manifold enclosure CAD, bare-metal register-level firmware, and automated test suite. No physical boards have been fabricated or bench-measured yet; ChirpKey-8 transmits a public identifier frame, not a cryptographic secret.
+- **Generator-written Gerbers:** The Gerber headers carry the standard `KiCad,Pcbnew,8.0.0` tool string written by `tools/generate.mjs`. No native Pcbnew export, ERC, DRC, or independent fab-viewer round trip has been performed.
 - **Pre-fabrication gate:** Run native KiCad 8 ERC/DRC on `chirpkey8.kicad_pro`, verify `ATtiny412-SSNR`, `CMT-1203-SMT-TR`, and `B3U-1000P` land patterns against current manufacturer datasheets, and verify current draw on a current-limited `3.3 V` bench supply before unattended use.
 
 ## License
