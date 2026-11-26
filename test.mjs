@@ -771,6 +771,13 @@ test('hostile acoustic inputs fail closed instead of throwing or allocating garb
   assert.equal(decodeFrame(undefined, { sampleRate: FS }).reason, 'signal-invalid');
   assert.equal(decodeFrame(synthBits(4).samples, { sampleRate: NaN }).reason, 'sample-rate-invalid');
   assert.equal(decodeFrame(synthBits(4).samples, { sampleRate: 0 }).reason, 'sample-rate-invalid');
+  assert.equal(decodeFrame(synthBits(4).samples, { sampleRate: 1 }).reason, 'sample-rate-invalid');
+  for (const snr of [NaN, Infinity, -Infinity]) assert.throws(() => addAwgn(synthBits(4).samples, snr, 1), RangeError);
+  const poisoned = synthBits(4).samples; poisoned[10] = Infinity;
+  assert.throws(() => addAwgn(poisoned, 20, 1), RangeError);
+  assert.throws(() => goertzelEnergy(poisoned, 0, 32, 2400, FS), RangeError);
+  assert.throws(() => goertzelEnergy(synthBits(4).samples, 0, 32, Infinity, FS), RangeError);
+  assert.throws(() => goertzelEnergy(synthBits(4).samples, 0, 32, 2400, Infinity), RangeError);
 });
 
 test('synthesize rejects physically impossible clock and amplitude domains', () => {
@@ -778,6 +785,9 @@ test('synthesize rejects physically impossible clock and amplitude domains', () 
   for (const opts of [
     { sampleRate: 0 }, { sampleRate: NaN }, { amplitude: -1 }, { amplitude: Infinity },
     { clockDrift: -1 }, { clockDrift: -0.91 }, { clockDrift: NaN },
+    { freqScale: 0 }, { freqScale: NaN }, { freqScale: Infinity }, { freqScale: 1e308 },
+    { clockDrift: 1e308 }, { leadSec: -0.1 }, { leadSec: NaN }, { leadSec: 1e308 },
+    { trailSec: -0.1 }, { trailSec: Infinity }, { sampleRate: 1e308 },
   ]) assert.throws(() => synthesize(bits, { sampleRate: FS, ...opts }), RangeError);
 });
 

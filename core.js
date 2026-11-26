@@ -152,14 +152,26 @@ export function synthesize(bits, opts = {}) {
     freqScale = 1, clockDrift = 0, leadSec = 0.05, trailSec = 0.05,
     firmwareCarriers = true, proto = FSK,
   } = opts;
+  if (!bits || !Number.isSafeInteger(bits.length) || bits.length < 0) throw new TypeError('bits must be an array-like bit sequence');
   if (!Number.isFinite(sampleRate) || sampleRate <= 0) throw new RangeError('sampleRate must be positive and finite');
   if (!Number.isFinite(amplitude) || amplitude < 0) throw new RangeError('amplitude must be nonnegative and finite');
   if (!Number.isFinite(clockDrift) || clockDrift <= -0.9) throw new RangeError('clockDrift outside the physically modelled range');
+  if (!Number.isFinite(freqScale) || freqScale <= 0) throw new RangeError('freqScale must be positive and finite');
+  if (!Number.isFinite(leadSec) || leadSec < 0 || !Number.isFinite(trailSec) || trailSec < 0) {
+    throw new RangeError('leadSec and trailSec must be nonnegative and finite');
+  }
   const base = h => (firmwareCarriers ? carrierHz(h, proto.fcpuHz).hz : h) * freqScale * (1 + clockDrift);
   const markHz = base(proto.markHz), spaceHz = base(proto.spaceHz);
+  if (!Number.isFinite(markHz) || markHz <= 0 || !Number.isFinite(spaceHz) || spaceHz <= 0) {
+    throw new RangeError('scaled carrier frequencies must be positive and finite');
+  }
   const symLen = Math.max(4, Math.round(sampleRate * proto.symbolMs / 1000 / (1 + clockDrift)));
   const lead = Math.round(leadSec * sampleRate), trail = Math.round(trailSec * sampleRate);
-  const samples = new Float32Array(lead + bits.length * symLen + trail);
+  const totalLen = lead + bits.length * symLen + trail;
+  if (!Number.isSafeInteger(symLen) || !Number.isSafeInteger(lead) || !Number.isSafeInteger(trail) || !Number.isSafeInteger(totalLen)) {
+    throw new RangeError('synthesized frame length outside the representable range');
+  }
+  const samples = new Float32Array(totalLen);
   for (let i = 0; i < bits.length; i++) {
     const raw = bits[i] && typeof bits[i] === 'object' ? bits[i].bit : bits[i];
     const f = raw ? markHz : spaceHz, off = lead + i * symLen;
@@ -183,9 +195,14 @@ export function mulberry32(seed) {
 
 // Adds white Gaussian noise so signal/noise power lands on snrDb. Seeded.
 export function addAwgn(samples, snrDb, seed = 1) {
+  if (!samples || typeof samples.length !== 'number') throw new TypeError('samples must be an array-like audio buffer');
+  if (!Number.isFinite(snrDb)) throw new RangeError('snrDb must be finite');
   const rng = mulberry32(seed);
   let acc = 0;
-  for (const v of samples) acc += v * v;
+  for (const v of samples) {
+    if (!Number.isFinite(v)) throw new RangeError('audio samples must be finite');
+    acc += v * v;
+  }
   const noiseRms = Math.sqrt(acc / samples.length || 1e-12) * Math.pow(10, -snrDb / 20);
   const out = Float32Array.from(samples);
   for (let i = 0; i < out.length; i++) {
@@ -198,10 +215,19 @@ export function addAwgn(samples, snrDb, seed = 1) {
 
 // Single-bin Goertzel power at `freq` over samples[start, start+length).
 export function goertzelEnergy(samples, start, length, freq, sampleRate) {
+  if (!samples || typeof samples.length !== 'number') throw new TypeError('samples must be an array-like audio buffer');
+  if (!Number.isSafeInteger(start) || start < 0 || !Number.isSafeInteger(length) || length <= 0) {
+    throw new RangeError('start and length must describe a nonempty window');
+  }
+  if (!Number.isFinite(freq) || freq <= 0 || !Number.isFinite(sampleRate) || sampleRate <= 0) {
+    throw new RangeError('freq and sampleRate must be positive and finite');
+  }
   const w = 2 * Math.PI * freq / sampleRate, cw = 2 * Math.cos(w);
   let s1 = 0, s2 = 0;
   for (let i = 0; i < length; i++) {
-    const s0 = (samples[start + i] || 0) + cw * s1 - s2;
+    const v = start + i < samples.length ? samples[start + i] : 0;
+    if (!Number.isFinite(v)) throw new RangeError('audio samples must be finite');
+    const s0 = v + cw * s1 - s2;
     s2 = s1; s1 = s0;
   }
   return s1 * s1 + s2 * s2 - cw * s1 * s2;
@@ -222,6 +248,7 @@ export function decodeFrame(samples, opts = {}) {
   const markHz = firmwareCarriers ? carrierHz(proto.markHz, proto.fcpuHz).hz : proto.markHz;
   const spaceHz = firmwareCarriers ? carrierHz(proto.spaceHz, proto.fcpuHz).hz : proto.spaceHz;
   const symLen = Math.round(sampleRate * proto.symbolMs / 1000);
+  if (symLen < 4) return emptyDecode('sample-rate-invalid');
   const nBits = proto.frameBits, frameLen = nBits * symLen;
   for (let i = 0; i < samples.length; i++) {
     if (!Number.isFinite(samples[i])) return emptyDecode('signal-not-finite');
@@ -245,8 +272,9 @@ export function decodeFrame(samples, opts = {}) {
   const template = frameBits(Uint8Array.from([...proto.preambleBytes, proto.syncByte]), proto).map(b => b.bit);
   const nominalSym = sampleRate * proto.symbolMs / 1000;
   const bitEnergy = (off, symR, i, out, mHz = markHz, sHz = spaceHz) => {
+    if (!Number.isFinite(off) || !Number.isFinite(symR) || symR <= 0) return false;
     const win = Math.round(symR * 0.8), st = Math.round(off + (i + 0.5) * symR - win / 2);
-    if (st < 0 || st + win > samples.length) return false;
+    if (win <= 0 || st < 0 || st + win > samples.length) return false;
     out[0] = goertzelEnergy(samples, st, win, mHz, sampleRate);
     out[1] = goertzelEnergy(samples, st, win, sHz, sampleRate);
     return true;

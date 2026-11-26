@@ -297,6 +297,11 @@ test('hostile custom-channel inputs fail closed, never throw or fake-verify', ()
     assert.equal(r.ok, false, JSON.stringify(patch));
     assert.equal(r.verdict, want);
   }
+  for (const [snrDb, driftPct] of [[NaN, 0], [-Infinity, 0], [20, NaN], [20, Infinity]]) {
+    const cell = L.runEnvelopeCell(snrDb, driftPct, base);
+    assert.equal(cell.ok, false, `snr ${snrDb} drift ${driftPct}`);
+    assert.equal(cell.verdict, 'no-frame');
+  }
 });
 test('custom channel with -0 SNR still decodes honestly', () => {
   const r = L.runChannel('custom', { channel: 'custom', sampleRate: FS, attackBit: -1, snrDb: -0, driftPct: 0 });

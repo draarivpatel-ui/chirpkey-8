@@ -196,6 +196,15 @@ export function runChannel(channelKey, state = LAB_DEFAULTS, opts = {}) {
   if (!LAB_SAMPLE_RATES.includes(sampleRate)) throw new TypeError(`unsupported sample rate ${sampleRate}`);
   const seq = opts.seq ?? LAB_SEQ;
   const frame = encodeFrame(seq), truth = frameBits(frame), truthPayload = [...frame.slice(5, 10)];
+  if (!Number.isFinite(spec.snrDb) || !Number.isFinite(spec.driftPct)) {
+    return {
+      ...spec, seq, sampleRate, snrDb: spec.snrDb, driftPct: spec.driftPct,
+      ok: false, verified: false, syncOk: false, crcOk: false,
+      preambleMatches: 0, sequence: -1, payloadMatch: false,
+      minMarginDb: 0, reason: 'invalid-channel', jammedBits: [], verdict: 'no-frame',
+      bits: [], symbols: [], truthBits: truth.map(b => b.bit),
+    };
+  }
   const synth = synthesize(truth, { sampleRate, clockDrift: spec.driftPct / 100 });
   let wave = synth.samples;
   if (spec.jamBit >= 0) wave = attackBit(wave, spec.jamBit, synth);
@@ -227,8 +236,18 @@ export function runEnvelopeCell(snrDb, driftPct, state = LAB_DEFAULTS, opts = {}
   if (!LAB_SAMPLE_RATES.includes(sampleRate)) throw new TypeError(`unsupported sample rate ${sampleRate}`);
   const seq = opts.seq ?? LAB_SEQ;
   const frame = encodeFrame(seq), truth = frameBits(frame), truthPayload = [...frame.slice(5, 10)];
+  const seed = envelopeCellSeed(snrDb, driftPct, sampleRate);
+  if (!Number.isFinite(snrDb) || !Number.isFinite(driftPct)) {
+    return {
+      snrDb, driftPct, seq, sampleRate, seed,
+      ok: false, verified: false, syncOk: false, crcOk: false,
+      preambleMatches: 0, sequence: -1, payloadMatch: false,
+      minMarginDb: 0, reason: 'invalid-channel', verdict: 'no-frame',
+      bits: [], symbols: [],
+    };
+  }
   const synth = synthesize(truth, { sampleRate, clockDrift: driftPct / 100 });
-  const wave = addAwgn(synth.samples, snrDb, envelopeCellSeed(snrDb, driftPct, sampleRate));
+  const wave = addAwgn(synth.samples, snrDb, seed);
   const d = decodeFrame(wave, { sampleRate });
   const payloadMatch = d.payload.length === truthPayload.length
     && d.payload.every((b, i) => b === truthPayload[i]);
