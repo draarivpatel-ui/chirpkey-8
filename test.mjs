@@ -24,9 +24,9 @@ function walk(dir = '.') {
   return out;
 }
 
-test('Deterministic generator matches all 18 checked-in artifacts', () => {
+test('Deterministic generator matches all 19 checked-in artifacts', () => {
   const pack = generatePack();
-  assert.equal(Object.keys(pack).length, 18);
+  assert.equal(Object.keys(pack).length, 19);
   for (const [rel, expected] of Object.entries(pack)) {
     if (Buffer.isBuffer(expected)) {
       assert.equal(bytes(rel).equals(expected), true, `binary mismatch in ${rel}`);
@@ -598,6 +598,65 @@ test('every BOM reference resolves to a real PCB footprint and README lists ever
   for (const row of bom.rows) assert.ok(readme.includes(row.partNumber), `README missing ${row.partNumber}`);
 });
 
+
+test('centroid CPL matches every assembled PCB footprint at the bottom-left origin', () => {
+  const board = boardModel(read('chirpkey8.kicad_pcb'));
+  const rows = read('chirpkey8-cpl.csv').trim().split('\n').map(line => line.split(',').map(cell => cell.replace(/^"|"$/g, '')));
+  assert.deepEqual(rows[0], ['Ref', 'Val', 'Package', 'PosX', 'PosY', 'Rot', 'Side']);
+  assert.equal(rows.length - 1, 10);
+  const byRef = new Map(rows.slice(1).map(row => [row[0], row]));
+  for (const fp of board.footprints.filter(f => f.ref !== 'TP1')) {
+    const row = byRef.get(fp.ref);
+    assert.ok(row, `CPL missing ${fp.ref}`);
+    assert.ok(Math.abs(Number(row[3]) - fp.x) < 1e-9, `${fp.ref} PosX`);
+    assert.ok(Math.abs(Number(row[4]) - (24 - fp.y)) < 1e-9, `${fp.ref} PosY`);
+    assert.equal(Number(row[5]), 0);
+    assert.equal(row[6], 'top');
+  }
+  assert.equal(byRef.has('TP1'), false);
+});
+
+test('every named copper net is one connected routed component', () => {
+  const board = boardModel(read('chirpkey8.kicad_pcb'));
+  const q = n => Math.round(n * 10000) / 10000;
+  const key = (x, y, layer) => `${q(x)},${q(y)},${layer}`;
+  const parents = new Map();
+  const find = x => {
+    if (!parents.has(x)) parents.set(x, x);
+    const p = parents.get(x);
+    if (p === x) return x;
+    const root = find(p);
+    parents.set(x, root);
+    return root;
+  };
+  const union = (a, b) => {
+    const ra = find(a), rb = find(b);
+    if (ra !== rb) parents.set(ra, rb);
+  };
+  const layer = l => l[0];
+  for (const s of board.segments) union(`n${s.net}:` + key(s.a[0], s.a[1], layer(s.layer)), `n${s.net}:` + key(s.b[0], s.b[1], layer(s.layer)));
+  for (const v of board.vias) union(`n${v.net}:` + key(v.at[0], v.at[1], 'F'), `n${v.net}:` + key(v.at[0], v.at[1], 'B'));
+  for (const fp of board.footprints) for (const pad of fp.pads) {
+    const padLayers = pad.drill ? ['F', 'B'] : ['F'];
+    if (pad.drill) union(`n${pad.net}:` + key(pad.x, pad.y, 'F'), `n${pad.net}:` + key(pad.x, pad.y, 'B'));
+    for (const s of board.segments.filter(x => x.net === pad.net)) {
+      const sl = layer(s.layer);
+      if (!padLayers.includes(sl)) continue;
+      for (const pt of [s.a, s.b]) {
+        if (Math.abs(pt[0] - pad.x) <= pad.w / 2 + 1e-5 && Math.abs(pt[1] - pad.y) <= pad.h / 2 + 1e-5) {
+          union(`n${pad.net}:` + key(pad.x, pad.y, sl), `n${pad.net}:` + key(pt[0], pt[1], sl));
+        }
+      }
+    }
+  }
+  for (const net of board.nets.filter(n => n.id !== 0)) {
+    const pads = board.footprints.flatMap(fp => fp.pads.filter(p => p.net === net.id));
+    if (!pads.length) continue;
+    const roots = new Set(pads.map(p => find(`n${net.id}:` + key(p.x, p.y, 'F'))));
+    assert.equal(roots.size, 1, `${net.name} has ${roots.size} disconnected copper components`);
+  }
+});
+
 test('bom.csv and bom.json carry identical rows and totals', () => {
   const bom = JSON.parse(read('bom.json'));
   const csv = read('bom.csv').trim().split('\n');
@@ -798,7 +857,7 @@ test('attackBit rejects fractional, negative and partial tail symbols', () => {
   assert.throws(() => attackBit(s.samples, lastFullIndex + 1, s), /out of range/);
 });
 
-const VERIFIED_TEST_COUNT = 688;
+const VERIFIED_TEST_COUNT = 690;
 test('README states the exact verified test count', () => {
   const m = read('README.md').match(/(\d+)\s+(?:automated\s+)?tests/i);
   assert.ok(m, 'README must state the test count');

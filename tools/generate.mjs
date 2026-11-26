@@ -772,12 +772,16 @@ export function generatePack() {
   const project={meta:{filename:'chirpkey8.kicad_pro',version:1},board:{design_settings:{defaults:{board_outline_line_width:.05,copper_line_width:.25},rules:{min_clearance:.2,min_track_width:.25,min_via_diameter:.65,min_through_hole_diameter:.3,min_copper_edge_clearance:.4,min_via_annular_width:.15,solder_mask_clearance:0,solder_mask_min_width:.1016},rule_severities:{},track_widths:[.25,.4],via_dimensions:[{diameter:.65,drill:.3}]}},net_settings:{classes:[{name:'Default',clearance:.2,track_width:.25,via_diameter:.65,via_drill:.3,microvia_diameter:.3,microvia_drill:.1}],meta:{version:3},netclass_assignments:{},netclass_patterns:[]},schematic:{drawing:{default_line_thickness:6,default_text_size:50},meta:{version:1}},sheets:[[rootId,'ChirpKey-8']],text_variables:{PROJECT_NAME:'ChirpKey-8'}};
   const csvCell=s=>'"'+String(s).replaceAll('"','""')+'"';
   const csv=['Reference,Part Number,Manufacturer,Description,Quantity,Unit Price USD,Line Total USD,Supplier,Price Status,Source URL',...bom.rows.map(r=>[r.references.join(' '),r.partNumber,r.manufacturer,r.description,r.quantity,r.unitPrice,r.lineTotal,r.supplier,r.quoteStatus,r.sourceUrl].map(csvCell).join(','))].join('\n')+'\n';
+  // PCBWay/KiCad centroid columns, in millimetres from the bottom-left board origin.
+  // The Gerber and drill plotters use the same vertical transform: PosY = board height - KiCad Y.
+  const cpl=['Ref,Val,Package,PosX,PosY,Rot,Side',...parts.filter(p=>!p.integral).map(p=>[p.ref,p.value,p.footprint.replace('ChirpKey8:',''),p.x.toFixed(4),(24-p.y).toFixed(4),'0.00','top'].map(csvCell).join(','))].join('\n')+'\n';
   return {
     'chirpkey8.kicad_pro':JSON.stringify(project,null,2)+'\n',
     'chirpkey8.kicad_sch':makeSchematic(),
     'chirpkey8.kicad_pcb':makePCB(routed),
     'bom.json':JSON.stringify(bom,null,2)+'\n',
     'bom.csv':csv,
+    'chirpkey8-cpl.csv':cpl,
     ...makeGerbers(routed),
     ...makeEnclosure()
   };
