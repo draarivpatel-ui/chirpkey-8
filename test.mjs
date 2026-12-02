@@ -455,7 +455,7 @@ for (const rate of [16000, 22050, 44100]) {
 
 for (const drift of [0.005, 0.01, -0.01, 0.015, -0.015, 0.02, -0.02, 0.03, -0.03]) {
   test(`clock drift ${drift > 0 ? '+' : ''}${drift * 100}% decodes (symbol-rate tracking)`, () => {
-    const s = synthBits(7, { clockDrift: drift });
+    const s = synthBits(42, { clockDrift: drift });
     const d = decodeFrame(s.samples, { sampleRate: FS });
     assert.equal(d.ok, true, `off=${d.startSample} symR=${d.symbolSamples}`);
     assert.equal(d.sequence, 42);

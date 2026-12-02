@@ -295,6 +295,8 @@ export function decodeFrame(samples, opts = {}) {
     }
     return score;
   };
+  const maxAcceptedDriftScale = 1.0385;
+  const minAcceptedDriftScale = 0.946;
   const rankCand = cand => {
     // A drifted transmitter shifts its carriers by the same ratio as its
     // symbol rate (one clock drives both), so each candidate alignment
@@ -331,7 +333,8 @@ export function decodeFrame(samples, opts = {}) {
     // Without this gate a phantom whose payload bytes happen to satisfy the
     // CRC outranks the true alignment and fake-verifies a corrupted frame.
     const trust = undecided < 4;
-    const rank = (syncOkB && crcOkB && trust ? 1e15 : 0) + (syncOkB && trust ? 1e12 : 0)
+    const verifiedCand = syncOkB && crcOkB && trust && pm === proto.preambleBytes.length;
+    const rank = (verifiedCand ? 1e18 : 0) + (syncOkB && crcOkB && trust ? 1e15 : 0) + (syncOkB && trust ? 1e12 : 0)
       + (crcOkB && trust ? 1e9 : 0) + pm * 1e6 + cand.score;
     return { rank, undecided, driftScale: rate, ...cand };
   };
@@ -445,6 +448,9 @@ export function decodeFrame(samples, opts = {}) {
     }
   }
   if (!isFinite(winner.rank)) return emptyDecode('no-sync');
+  if (winner.driftScale > maxAcceptedDriftScale || winner.driftScale < minAcceptedDriftScale) {
+    return emptyDecode('clock-drift-outside-verified-range');
+  }
   const off = winner.off, symR = winner.symR;
   const win = Math.round(symR * 0.8);
   const mHz = markHz * winner.driftScale, sHz = spaceHz * winner.driftScale;
