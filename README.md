@@ -2,7 +2,7 @@
 
 **ChirpKey-8** is a compact `32 x 24 mm` (`1.1904 sq in`) two-layer custom PCB and `36 x 28 x 7.6 mm` snap-fit pocket enclosure built around a single 8-pin **Microchip ATtiny412-SSNR** (`SOIC-8`). It combines a solder-mask-covered copper capacitive touch electrode (`PA6` / `TP1`), a tactile transmit button (`PA7` / `SW1`), differential push-pull piezo acoustic FSK drive (`PA1` / `PA2` / `BZ1`), status LED feedback (`PA3` / `D1`), and single-wire UPDI programming plus `3.3 V` power (`PA0` / `J1`).
 
-- **Live Design Explorer:** [https://aariv.me/chirpkey-8/](https://aariv.me/chirpkey-8/)
+- **Live Design Explorer:** [https://aariv.xyz/chirpkey-8/](https://aariv.xyz/chirpkey-8/)
 - **KiCanvas Verification:** [Open `chirpkey-8` in KiCanvas](https://kicanvas.org/?github=https://github.com/draarivpatel-ui/chirpkey-8)
 - **Editable Hardware & CAD Sources:** [`chirpkey8.kicad_pro`](chirpkey8.kicad_pro), [`chirpkey8.kicad_sch`](chirpkey8.kicad_sch), [`chirpkey8.kicad_pcb`](chirpkey8.kicad_pcb), [`gerbers/`](gerbers/), [`chirpkey8-gerbers.zip`](chirpkey8-gerbers.zip), [`cad/chirpkey8_enclosure.step`](cad/chirpkey8_enclosure.step), [`cad/chirpkey8_enclosure.stl`](cad/chirpkey8_enclosure.stl)
 - **Firmware, Tests & BOM:** [`firmware/chirpkey8.ino`](firmware/chirpkey8.ino), [`tools/generate.mjs`](tools/generate.mjs), [`test.mjs`](test.mjs), [`fsk-lab.test.mjs`](fsk-lab.test.mjs), [`bom.csv`](bom.csv), [`bom.json`](bom.json), [`chirpkey8-cpl.csv`](chirpkey8-cpl.csv), [`LICENSE`](LICENSE)
