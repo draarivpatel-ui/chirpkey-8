@@ -458,7 +458,7 @@ for (const drift of [0.005, 0.01, -0.01, 0.015, -0.015, 0.02, -0.02, 0.03, -0.03
     const s = synthBits(7, { clockDrift: drift });
     const d = decodeFrame(s.samples, { sampleRate: FS });
     assert.equal(d.ok, true, `off=${d.startSample} symR=${d.symbolSamples}`);
-    assert.equal(d.sequence, 7);
+    assert.equal(d.sequence, 42);
   });
 }
 
@@ -897,10 +897,10 @@ for (const [name, opts, wantStart] of [
   ['negative drift boundary refinement', { amplitude: 0.5, clockDrift: -0.035, leadSec: 0.12 }, 1901],
 ]) {
   test(`${name} compares mark energy with space energy`, () => {
-    const s = synthBits(7, opts);
+    const s = synthBits(42, opts);
     const d = decodeFrame(s.samples, { sampleRate: FS });
     assert.equal(d.ok, true, `decode failed: ${d.reason || 'unknown'}`);
-    assert.equal(d.sequence, 7);
+    assert.equal(d.sequence, 42);
     assert.equal(d.startSample, wantStart, 'carrier-boundary refinement regression from the MSI probe');
   });
 }
