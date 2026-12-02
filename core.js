@@ -400,6 +400,11 @@ export function decodeFrame(samples, opts = {}) {
     const n = times.length, den = n * sxx - sx * sx;
     const period = den && n >= 3 ? (n * sxy - sx * sy) / den : symEst;
     const first = den ? (sy - period * sx) / n : times[0];
+    const measuredDriftScale = period > 0 ? nominalSym / period : NaN;
+    if (times.length >= 6 && Number.isFinite(measuredDriftScale)
+      && (measuredDriftScale > maxAcceptedDriftScale || measuredDriftScale < minAcceptedDriftScale)) {
+      return emptyDecode('clock-drift-outside-verified-range');
+    }
     // The first detected transition is one symbol after the frame start, but
     // an early boundary can be missed and the least-squares fit is biased
     // under clock drift: sweep generously around the fitted grid so the true
@@ -448,9 +453,6 @@ export function decodeFrame(samples, opts = {}) {
     }
   }
   if (!isFinite(winner.rank)) return emptyDecode('no-sync');
-  if (winner.driftScale > maxAcceptedDriftScale || winner.driftScale < minAcceptedDriftScale) {
-    return emptyDecode('clock-drift-outside-verified-range');
-  }
   const off = winner.off, symR = winner.symR;
   const win = Math.round(symR * 0.8);
   const mHz = markHz * winner.driftScale, sHz = spaceHz * winner.driftScale;
