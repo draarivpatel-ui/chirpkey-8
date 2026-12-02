@@ -378,7 +378,7 @@ export function decodeFrame(samples, opts = {}) {
       for (let s = k * sub - sub; s <= k * sub + sub; s += 8) {
         const m = goertzelEnergy(samples, s, w2, markHz, sampleRate);
         const sp = goertzelEnergy(samples, s, w2, spaceHz, sampleRate);
-        const d = m > s ? 1 : 0;
+        const d = m > sp ? 1 : 0;
         if (prev !== null && d !== prev) return s + w2 / 2;
         prev = d;
       }

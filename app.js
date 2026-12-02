@@ -539,12 +539,19 @@ async function initLab() {
   async function recompute() {
     const id = ++lab.runId;
     lab.channels = []; lab.envelope = null; lab.selectedCell = null; lab.stamped = null; lab.selected = null; lab.selectedBit = null;
-    $('lab-channels').replaceChildren(...L.LAB_CHANNELS.map(channelRow));
+    const rowSpecs = [...L.LAB_CHANNELS];
+    if (lab.state.channel === 'custom') rowSpecs.push(L.labChannelSpec('custom', lab.state));
+    $('lab-channels').replaceChildren(...rowSpecs.map(channelRow));
     heatSkeleton(); renderMargin(null);
     $('lab-cell-detail').textContent = 'Select a heatmap cell for its exact decode.';
     $('lab-bit-detail').textContent = 'Move the bit inspector for exact mark and space energies.';
     $('lab-digest').textContent = ''; $('lab-verify-out').textContent = '';
-    labStatus('Running the five-channel comparator…');
+    labStatus(lab.state.channel === 'custom' ? 'Running the custom channel, then the five-channel comparator…' : 'Running the five-channel comparator…');
+    if (lab.state.channel === 'custom') {
+      const custom = L.runChannel('custom', lab.state);
+      lab.channels.push(custom); fillChannelRow(custom);
+      await nextTick();
+    }
     for (const spec of L.LAB_CHANNELS) {
       if (id !== lab.runId) return;
       const r = L.runChannel(spec.key, lab.state);
@@ -562,8 +569,7 @@ async function initLab() {
     }
     lab.envelope = { cells, verified: cells.filter(c => c.ok).length, total: cells.length,
       falsePositives: cells.filter(c => c.ok && !c.payloadMatch).length };
-    if (lab.state.channel === 'custom') renderMargin(null);
-    else selectChannel(lab.state.channel);
+    selectChannel(lab.state.channel);
     refreshExport();
     labStatus(`Envelope done: ${lab.envelope.verified}/25 cells verified, ${lab.envelope.falsePositives} false positives`, 'ok');
   }

@@ -638,3 +638,15 @@ test('fsk-lab.js carries the same disclosure discipline as the workbench', () =>
   assert.ok(labSrc.includes('not a cryptographic secret'), 'public-id disclosure must stay');
   assert.ok(labSrc.includes('fail-closed') || labSrc.includes('fail closed'), 'fail-closed language must stay');
 });
+
+test('recompute evaluates the selected custom channel through runChannel', () => {
+  const block = appSrc.slice(appSrc.indexOf('async function recompute()'), appSrc.indexOf("  $('lab-bit')"));
+  assert.ok(block.includes("rowSpecs.push(L.labChannelSpec('custom', lab.state))"), 'custom row must be present when selected');
+  assert.ok(block.includes("L.runChannel('custom', lab.state)"), 'custom channel must be recomputed');
+});
+
+test('recompute selects the active channel result instead of clearing custom output', () => {
+  const block = appSrc.slice(appSrc.indexOf('async function recompute()'), appSrc.indexOf("  $('lab-bit')"));
+  assert.ok(block.includes('selectChannel(lab.state.channel)'), 'active channel must render after the sweep');
+  assert.equal(block.includes("channel === 'custom') renderMargin(null)"), false, 'custom output must not be cleared');
+});

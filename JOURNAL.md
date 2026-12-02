@@ -5,6 +5,8 @@ description: "ATtiny412-SSNR 8-pin acoustic FSK and capacitive touch 2-layer KiC
 created_at: "2026-11-04"
 ---
 
+**Scope note:** This journal is a planned, AI-assisted narrative. Session hours are planning budgets, not verified human time receipts, and manufacturer part checks described here are source consistency checks, not datasheet, land-pattern, fabrication, or bench validation.
+
 # Session 1 | Requirements and pin budget | 1.5 hours
 
 Defined the 8-pin hardware architecture around the **ATtiny412-SSNR** (`SOIC-8`) operating from a regulated `3.3 V` supply (`10 MHz` system clock derived from the `20 MHz` internal oscillator fuse divided by `2`) so every package pin has a deterministic assignment without external multiplexers:
@@ -15,15 +17,15 @@ Defined the 8-pin hardware architecture around the **ATtiny412-SSNR** (`SOIC-8`)
 
 ![Session 1 Pin Budget and Component Inspector](assets/session1_pin_budget.png)
 
-**Total time spent: 1.5 hours**
+**Planned time budget: 1.5 hours**
 
 # Session 2 | Schematic and component selection | 2.0 hours
 
-Generated and verified the complete KiCad 8 schematic (`chirpkey8.kicad_sch`) and manufacturer part numbers (`ATtiny412-SSNR`, `CMT-1203-SMT-TR`, `B3U-1000P`, `LTST-C171KRKT`, `C0805C104K5RACTU`, `RC0805FR-0710KL`, `RC0805FR-07220RL`, and `M20-9990345`). Driving `BZ1` single-ended from one GPIO to ground limited peak-to-peak swing on a `3.3 V` supply; switching to complementary differential toggle (`PORTA.OUTTGL = PIN1_bm | PIN2_bm`) through balanced `220 Ohm` series resistors (`R3` and `R4`) doubles the effective acoustic swing across the `2400 Hz` / `3600 Hz` FSK band while limiting port peak current.
+Generated the complete KiCad 8 schematic (`chirpkey8.kicad_sch`) and cross-checked source consistency for manufacturer part numbers (`ATtiny412-SSNR`, `CMT-1203-SMT-TR`, `B3U-1000P`, `LTST-C171KRKT`, `C0805C104K5RACTU`, `RC0805FR-0710KL`, `RC0805FR-07220RL`, and `M20-9990345`). Driving `BZ1` single-ended from one GPIO to ground limited peak-to-peak swing on a `3.3 V` supply; switching to complementary differential toggle (`PORTA.OUTTGL = PIN1_bm | PIN2_bm`) through balanced `220 Ohm` series resistors (`R3` and `R4`) doubles the effective acoustic swing across the `2400 Hz` / `3600 Hz` FSK band while limiting port peak current.
 
 ![Session 2 KiCad 8 Schematic and MPN Mapping](assets/session2_schematic.png)
 
-**Total time spent: 2 hours**
+**Planned time budget: 2 hours**
 
 # Session 3 | Two-layer PCB layout and Gerber X2 export | 2.0 hours
 
@@ -31,7 +33,7 @@ Routed the `32 x 24 mm` (`1.1904 sq in`) two-layer board in `chirpkey8.kicad_pcb
 
 ![Session 3 Two-Layer Routed PCB Layout](assets/session3_pcb_layout.png)
 
-**Total time spent: 2 hours**
+**Planned time budget: 2 hours**
 
 # Session 4 | Firmware and KiCanvas viewer link | 1.5 hours
 
@@ -39,7 +41,7 @@ Wrote register-level bare-metal firmware in [`firmware/chirpkey8.ino`](firmware/
 
 ![KiCanvas viewer entry point for ChirpKey-8](assets/session4_kicanvas.png)
 
-**Total time spent: 1.5 hours**
+**Planned time budget: 1.5 hours**
 
 # Session 5 | Budget, deterministic checks and review | 1.5 hours
 
@@ -47,4 +49,4 @@ Compiled the deterministic Bill of Materials (`bom.csv` and `bom.json`) against 
 
 ![Session 5 Bill of Materials and Cost Breakdown](assets/session5_bom.png)
 
-**Total time spent: 1.5 hours**
+**Planned time budget: 1.5 hours**

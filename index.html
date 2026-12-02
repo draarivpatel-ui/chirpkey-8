@@ -50,7 +50,7 @@
             <label class="lab-field">Sample rate <select id="lab-sr"><option value="16000">16000</option><option value="22050">22050</option><option value="44100">44100</option><option value="48000">48000</option></select></label>
             <label class="lab-field">Attack bit index <input id="lab-jam" type="number" min="-1" max="87" step="1" value="-1"></label>
           </fieldset>
-          <div class="table-scroll"><table class="lab-table"><caption>Five deterministic channel conditions through the real Goertzel and CRC-8 decoder, fixed seeds, same numbers on every load.</caption><thead><tr><th scope="col">Channel</th><th scope="col">SNR dB</th><th scope="col">Drift</th><th scope="col">Preamble</th><th scope="col">Sync</th><th scope="col">CRC-8</th><th scope="col">Margin dB</th><th scope="col">Verdict</th></tr></thead><tbody id="lab-channels"></tbody></table></div>
+          <div class="table-scroll"><table class="lab-table"><caption>Five deterministic channel presets through the real Goertzel and CRC-8 decoder, plus the custom channel when selected, fixed seeds, same numbers on every load.</caption><thead><tr><th scope="col">Channel</th><th scope="col">SNR dB</th><th scope="col">Drift</th><th scope="col">Preamble</th><th scope="col">Sync</th><th scope="col">CRC-8</th><th scope="col">Margin dB</th><th scope="col">Verdict</th></tr></thead><tbody id="lab-channels"></tbody></table></div>
           <button id="lab-load-channel" type="button">Load channel into workbench</button>
         </div>
         <div class="lab-right">

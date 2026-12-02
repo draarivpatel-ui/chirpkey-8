@@ -891,7 +891,42 @@ test('print, touch-target, and reduced-motion craft regressions stay pinned', ()
   assert.match(read('app.js'), /lab-bit'\)\.addEventListener\('input'/);
 });
 
-const VERIFIED_TEST_COUNT = 693;
+
+for (const [name, opts, wantStart] of [
+  ['positive drift boundary refinement', { amplitude: 0.005, clockDrift: 0.035, leadSec: 0.12 }, 1886],
+  ['negative drift boundary refinement', { amplitude: 0.5, clockDrift: -0.035, leadSec: 0.12 }, 1901],
+]) {
+  test(`${name} compares mark energy with space energy`, () => {
+    const s = synthBits(7, opts);
+    const d = decodeFrame(s.samples, { sampleRate: FS });
+    assert.equal(d.ok, true, `decode failed: ${d.reason || 'unknown'}`);
+    assert.equal(d.sequence, 7);
+    assert.equal(d.startSample, wantStart, 'carrier-boundary refinement regression from the MSI probe');
+  });
+}
+
+test('README calibration warning covers the full baseline interval', () => {
+  const readme = read('README.md');
+  assert.ok(readme.includes('at least `228 ms`'));
+  assert.ok(!readme.includes('during the `100 ms` power-up baseline calibration window'));
+});
+
+test('README fabrication gate names every missing native and bench validation', () => {
+  const readme = read('README.md');
+  for (const text of ['not fabrication-ready or bench-validated', 'native KiCad 8 ERC/DRC', 'land patterns', 'compile the firmware', 'flash/RAM fit', 'current-limited `3.3 V` bench supply', 'acoustic transmission/decoding']) {
+    assert.ok(readme.includes(text), `missing ${text}`);
+  }
+});
+
+test('journal labels hours as plans and part checks as source consistency only', () => {
+  const journal = read('JOURNAL.md');
+  assert.ok(journal.includes('planned, AI-assisted narrative'));
+  assert.ok(journal.includes('not verified human time receipts'));
+  assert.ok(journal.includes('not datasheet, land-pattern, fabrication, or bench validation'));
+  assert.equal(journal.includes('Total time spent'), false);
+});
+
+const VERIFIED_TEST_COUNT = 700;
 test('README states the exact verified test count', () => {
   const m = read('README.md').match(/(\d+)\s+(?:automated\s+)?tests/i);
   assert.ok(m, 'README must state the test count');

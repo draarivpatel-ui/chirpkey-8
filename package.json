@@ -1,0 +1,16 @@
+{
+  "name": "chirpkey-8",
+  "version": "1.0.0",
+  "description": "ATtiny412 acoustic FSK hardware token design explorer and simulation test suite. Zero runtime dependencies.",
+  "type": "module",
+  "private": true,
+  "license": "MIT",
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "test": "node --test test.mjs fsk-lab.test.mjs",
+    "check": "node tools/generate.mjs --check && npm test",
+    "browser:check": "node scripts/browser-check.mjs"
+  }
+}
