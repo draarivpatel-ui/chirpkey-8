@@ -893,12 +893,12 @@ test('print, touch-target, and reduced-motion craft regressions stay pinned', ()
 
 
 for (const [name, opts, wantStart] of [
-  ['positive drift boundary refinement', { amplitude: 0.005, clockDrift: 0.035, leadSec: 0.12 }, 1886],
-  ['negative drift boundary refinement', { amplitude: 0.5, clockDrift: -0.035, leadSec: 0.12 }, 1901],
+  ['positive drift boundary refinement', { amplitude: 0.005, clockDrift: 0.035, leadSec: 0.12, sampleRate: 16000 }, 1886],
+  ['negative drift boundary refinement', { amplitude: 0.5, clockDrift: -0.035, leadSec: 0.12, sampleRate: 16000 }, 1901],
 ]) {
   test(`${name} compares mark energy with space energy`, () => {
     const s = synthBits(7, opts);
-    const d = decodeFrame(s.samples, { sampleRate: FS });
+    const d = decodeFrame(s.samples, { sampleRate: opts.sampleRate ?? FS });
     assert.equal(d.ok, true, `decode failed: ${d.reason || 'unknown'}`);
     assert.equal(d.sequence, 7);
     assert.equal(d.startSample, wantStart, 'carrier-boundary refinement regression from the MSI probe');

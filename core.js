@@ -333,8 +333,7 @@ export function decodeFrame(samples, opts = {}) {
     // Without this gate a phantom whose payload bytes happen to satisfy the
     // CRC outranks the true alignment and fake-verifies a corrupted frame.
     const trust = undecided < 4;
-    const verifiedCand = syncOkB && crcOkB && trust && pm === proto.preambleBytes.length;
-    const rank = (verifiedCand ? 1e18 : 0) + (syncOkB && crcOkB && trust ? 1e15 : 0) + (syncOkB && trust ? 1e12 : 0)
+    const rank = (syncOkB && crcOkB && trust ? 1e15 : 0) + (syncOkB && trust ? 1e12 : 0)
       + (crcOkB && trust ? 1e9 : 0) + pm * 1e6 + cand.score;
     return { rank, undecided, driftScale: rate, ...cand };
   };
