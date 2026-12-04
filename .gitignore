@@ -1,0 +1,8 @@
+.DS_Store
+node_modules/
+*.log
+*-backups/
+fp-info-cache
+*.kicad_prl
+_autosave-*
+~*.lck
