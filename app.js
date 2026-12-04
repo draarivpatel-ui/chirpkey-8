@@ -337,7 +337,128 @@ function renderStats(res, seq, snrDb, driftPct, jammedBits) {
   if (res.symbols.length) field(dl, 'Worst bit margin', `${res.minMarginDb.toFixed(1)} dB`);
 }
 
+// One-click judge proof demo. It uses fixed seeds and the same synthesis,
+// drift/noise channel, Goertzel decoder, waveform attack, and CRC-8 engine as
+// the workbench, then builds its verdict only from text nodes.
+const JUDGE_FSK = Object.freeze({ seq: 42, sampleRate: 48000, snrDb: 8, driftPct: 2, jamBit: 60, cleanSeed: 8842, jamSeed: 8843 });
+let judgeTimers = [];
+function clearJudgeTimers() {
+  for (const id of judgeTimers) clearTimeout(id);
+  judgeTimers = [];
+}
+function bitErrorStats(decoded, truth) {
+  if (!decoded.length || decoded.length !== truth.length) return { errors: 88, total: 88, ber: 1 };
+  let errors = 0;
+  for (let i = 0; i < truth.length; i++) if (decoded[i] !== truth[i].bit) errors++;
+  return { errors, total: truth.length, ber: errors / truth.length };
+}
+function judgeProofRow(label, value, tone = '') {
+  const row = document.createElement('div');
+  row.className = 'judge-proof-row';
+  const k = document.createElement('span');
+  k.className = 'judge-proof-label';
+  k.textContent = label;
+  const v = document.createElement('strong');
+  v.className = tone ? `judge-proof-value ${tone}` : 'judge-proof-value';
+  v.textContent = value;
+  row.append(k, v);
+  return row;
+}
+function renderJudgeProof(proof) {
+  const wrap = $('judge-proof');
+  wrap.replaceChildren();
+  const card = document.createElement('div');
+  card.className = 'judge-card';
+  const head = document.createElement('div');
+  head.className = 'judge-card-head';
+  const kind = document.createElement('span');
+  kind.textContent = 'live ber and crc verdict';
+  const verdict = document.createElement('strong');
+  verdict.textContent = proof.ok ? 'PROOF VERIFIED' : 'PROOF NEEDS REVIEW';
+  if (!proof.ok) verdict.classList.add('review');
+  head.append(kind, verdict);
+  card.append(head);
+  card.append(
+    judgeProofRow('fsk frame', proof.frameText),
+    judgeProofRow('drift noise', proof.cleanText, proof.cleanOk ? 'ok' : 'bad'),
+    judgeProofRow('bit jam', proof.jamText, proof.jamOk ? 'ok' : 'bad'),
+    judgeProofRow('crc proof', proof.crcText, proof.crcOk ? 'ok' : 'bad'),
+  );
+  wrap.append(card);
+}
+function showJudgeWave(wave, res, truth, attackArmed, label) {
+  wb.last = { wave, res };
+  const v = $('verdict');
+  if (res.verified) {
+    v.textContent = `${label}. FRAME VERIFIED, CRC-8 pass, seq ${res.sequence}.`;
+    v.className = 'wb-verdict ok';
+  } else if (res.syncOk && !res.crcOk) {
+    v.textContent = `${label}. ATTACK DETECTED, CRC-8 rejected the frame.`;
+    v.className = 'wb-verdict fail';
+  } else {
+    v.textContent = `${label}. NO VERIFIED FRAME (${res.reason || 'decode incomplete'}).`;
+    v.className = 'wb-verdict fail';
+  }
+  renderFrameMap(res, truth, false);
+  drawWave(wave, res);
+  drawGoertzel(res, truth);
+  drawSpectro(wave);
+  renderStats(res, JUDGE_FSK.seq, JUDGE_FSK.snrDb, JUDGE_FSK.driftPct, attackArmed ? [JUDGE_FSK.jamBit] : []);
+  renderTruth('Judge demo uses deterministic noise seeds, fixed drift, and a fixed jammed bit.');
+}
+function runJudgeDemo() {
+  clearJudgeTimers();
+  const btn = $('judge-demo-btn'), status = $('judge-demo-status');
+  btn.disabled = true;
+  status.textContent = 'Decoding the fixed drift plus noise frame and the jammed copy...';
+  try {
+    const frame = encodeFrame(JUDGE_FSK.seq), truth = frameBits(frame);
+    const synth = synthesize(truth, { sampleRate: JUDGE_FSK.sampleRate, clockDrift: JUDGE_FSK.driftPct / 100, leadSec: .06, trailSec: .06 });
+    const cleanWave = addAwgn(synth.samples, JUDGE_FSK.snrDb, JUDGE_FSK.cleanSeed);
+    const clean = decodeFrame(cleanWave, { sampleRate: JUDGE_FSK.sampleRate });
+    const jammedWave = addAwgn(attackBit(synth.samples, JUDGE_FSK.jamBit, synth), JUDGE_FSK.snrDb, JUDGE_FSK.jamSeed);
+    const jammed = decodeFrame(jammedWave, { sampleRate: JUDGE_FSK.sampleRate });
+    const cleanBer = bitErrorStats(clean.bits, truth);
+    const jamBer = bitErrorStats(jammed.bits, truth);
+    const jamFlipped = jammed.bits.length === truth.length && jammed.bits[JUDGE_FSK.jamBit] !== truth[JUDGE_FSK.jamBit].bit;
+    const cleanOk = clean.ok && clean.crcOk;
+    const jamOk = jammed.syncOk && !jammed.crcOk && jamFlipped;
+    const ok = cleanOk && jamOk;
+    renderJudgeProof({
+      ok,
+      cleanOk,
+      jamOk,
+      crcOk: ok,
+      frameText: `seq ${JUDGE_FSK.seq}, 88 bits, ${JUDGE_FSK.snrDb} dB SNR, +${JUDGE_FSK.driftPct}% clock drift`,
+      cleanText: `${cleanBer.errors}/${cleanBer.total} bit errors, BER ${(cleanBer.ber * 100).toFixed(2)}%, CRC ${clean.crcOk ? 'pass' : 'fail'}`,
+      jamText: jamFlipped
+        ? `bit ${JUDGE_FSK.jamBit} flipped, ${jamBer.errors}/${jamBer.total} bit errors, BER ${(jamBer.ber * 100).toFixed(2)}%, CRC rejected`
+        : `jammed frame did not expose the expected bit flip, CRC ${jammed.crcOk ? 'pass' : 'fail'}`,
+      crcText: ok ? 'untampered frame accepted and one-symbol jam rejected by the real CRC-8 decoder' : 'CRC proof chain did not meet the expected verdicts',
+    });
+    $('snr').value = String(JUDGE_FSK.snrDb);
+    $('snr-out').textContent = `${JUDGE_FSK.snrDb} dB SNR`;
+    $('drift').value = String(JUDGE_FSK.driftPct);
+    $('drift-out').textContent = `+${JUDGE_FSK.driftPct}%`;
+    $('tamper').checked = false;
+    $('replay').checked = false;
+    showJudgeWave(cleanWave, clean, truth, false, 'JUDGE DEMO BASELINE');
+    status.textContent = 'Proof verdict ready; guided acoustic sequence running';
+    judgeTimers = [
+      setTimeout(() => { showJudgeWave(jammedWave, jammed, truth, true, 'JUDGE DEMO ATTACK'); status.textContent = 'bit jam attack visible; CRC rejected the frame'; }, 10000),
+      setTimeout(() => { showJudgeWave(cleanWave, clean, truth, false, 'JUDGE DEMO RECOVERY'); status.textContent = 'clean drift plus noise decode restored'; }, 20000),
+      setTimeout(() => { status.textContent = '30 second judge demo complete'; }, 30000),
+    ];
+  } catch {
+    status.textContent = 'Judge demo proof unavailable; manual workbench controls still work';
+  } finally {
+    btn.disabled = false;
+  }
+}
+$('judge-demo-btn').addEventListener('click', runJudgeDemo);
+
 function transmit() {
+  clearJudgeTimers();
   const snrDb = Number($('snr').value), driftPct = Number($('drift').value);
   const reuse = $('replay').checked && wb.lastSeen >= 0;
   const seq = reuse ? wb.lastSeen : wb.seq;

@@ -34,3 +34,25 @@ input[type=checkbox]:checked::after{content:"";width:.58rem;height:.58rem;backgr
 .lab-margin rect.bar{cursor:default}
 @media print{:root{color-scheme:light}html{background:#fff!important}@page{background:#fff}.skip{display:none!important}}
 .toolbar label{min-height:44px;display:inline-flex;align-items:center;gap:.35rem}
+.judge-demo{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(220px,.55fr) minmax(330px,.9fr);gap:1.1rem;align-items:stretch;border:1px solid var(--line);border-radius:10px;padding:1rem 1.1rem;margin:0 0 1.7rem;background:var(--panel)}
+.judge-copy h2{font-size:1.15rem;margin:0 0 .45rem}
+.judge-copy p{margin:0;color:var(--muted);font-size:.92rem;line-height:1.55;max-width:62ch}
+.judge-run{display:flex;flex-direction:column;justify-content:center;gap:.55rem;min-width:0}
+.judge-run .primary{background:var(--panel);border-color:var(--accent);color:var(--accent);font-weight:700}
+.judge-run .primary:hover{background:var(--bg)}
+.judge-status{margin:0;color:var(--muted);font-size:.78rem;line-height:1.45}
+.judge-proof{border:1px solid var(--line);border-radius:8px;background:var(--bg);padding:.8rem .9rem;min-width:0}
+.judge-placeholder{display:block;color:var(--muted);font-family:ui-monospace,monospace;font-size:.78rem;padding:.55rem 0}
+.judge-card{display:flex;flex-direction:column;gap:.48rem}
+.judge-card-head{display:flex;justify-content:space-between;align-items:center;gap:.7rem;border-bottom:1px solid var(--line);padding-bottom:.45rem}
+.judge-card-head span{font-family:ui-monospace,monospace;font-size:.68rem;letter-spacing:.11em;color:var(--muted);text-transform:uppercase}
+.judge-card-head strong{font-family:ui-monospace,monospace;font-size:.78rem;color:var(--accent)}
+.judge-card-head strong.review{color:var(--front)}
+.judge-proof-row{display:grid;grid-template-columns:6.6rem minmax(0,1fr);gap:.6rem;align-items:baseline}
+.judge-proof-label{font-family:ui-monospace,monospace;font-size:.68rem;letter-spacing:.08em;color:var(--muted);text-transform:uppercase}
+.judge-proof-value{font-size:.78rem;line-height:1.4;color:var(--ink);overflow-wrap:anywhere}
+.judge-proof-value.ok{color:var(--accent)}
+.judge-proof-value.bad{color:var(--front)}
+@media(max-width:1000px){.judge-demo{grid-template-columns:minmax(0,1fr) minmax(200px,auto)}.judge-proof{grid-column:1/-1}}
+@media(max-width:720px){.judge-demo{display:flex;flex-direction:column;padding:.9rem}.judge-proof{grid-column:auto}.judge-proof-row{grid-template-columns:5.7rem minmax(0,1fr)}}
+@media print{.judge-demo{border-color:#87938f;box-shadow:none}.judge-copy p,.judge-status,.judge-placeholder,.judge-proof-label,.judge-card-head span{color:#43554f}.judge-proof,.judge-run{background:#fff;color:#13201c}.judge-proof-value{color:#13201c}}

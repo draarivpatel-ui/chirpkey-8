@@ -11,10 +11,10 @@ ChirpKey-8 is an 8-pin ATtiny412 acoustic FSK and capacitive-touch hardware toke
 
 ## 60-second judge demo script
 
-1. **0-8 s:** Open the live demo. Start in `Acoustic workbench`; the page synthesizes and decodes an initial frame automatically, then point to the live verdict.
-2. **8-18 s:** Click `Transmit token frame`. Point to `FRAME VERIFIED. CRC-8 pass`, the decoded 88-bit frame map with `PRE`, `SYNC`, `ID`, `SEQ`, and `CRC` bytes, plus the waveform, per-bit Goertzel energy, and 1.6 to 4.4 kHz spectrogram.
-3. **18-27 s:** Move `Room noise` and `MCU clock drift`, enable `Bit-flip attack: jam one payload symbol`, and transmit again. Show how the verdict explains CRC pass, attack detection, CRC rejection, or no frame rather than hiding failure. Click `Play through speaker` to hear the processed signal.
-4. **27-38 s:** Scroll to `Link-budget and envelope lab`. Choose `Cafe crowd, 0 dB SNR` or `Bit-flip jammer attack` in `Channel preset`; the five-channel comparator reports preamble, sync, CRC-8, margin, and verdict columns.
+1. **0-8 s:** Open the live demo and click `Run 30s Judge Demo` at the top. The page loads the fixed sequence-42 acoustic FSK frame, applies deterministic 8 dB noise and +2% clock drift, and raises the live BER/CRC verdict card immediately.
+2. **8-18 s:** Read the card: the drift-plus-noise decode reports exact bit errors, BER, CRC pass, and sequence while the workbench updates the decoded 88-bit frame map, waveform, per-bit Goertzel energy, and 1.6 to 4.4 kHz spectrogram.
+3. **18-30 s:** Let the guided sequence reach the attack step. The page jams fixed payload bit 60, shows that exact flip in the BER row, and proves the real CRC-8 decoder rejects the tampered frame before restoring the clean decode at 30 seconds.
+4. **30-38 s:** Scroll to `Link-budget and envelope lab`. Choose `Cafe crowd, 0 dB SNR` or `Bit-flip jammer attack` in `Channel preset`; the five-channel comparator reports preamble, sync, CRC-8, margin, and verdict columns.
 5. **38-46 s:** Click a cell in the 5 x 5 SNR-by-clock-drift heatmap, then move `Bit inspector`. Point to exact mark-versus-space energies, decision margin, sequence, sync, and CRC details.
 6. **46-52 s:** Click `Verify or tamper demo`; the page verifies the untouched brief and rejects the mutated copy. Point to the shared SHA-256 audit digest and the `Copy #ck= share link` state link.
 7. **52-60 s:** In `Design explorer`, switch among `PCB layout`, `Schematic`, and `Bill of materials`. Select `U1`, `BZ1`, or `SW1` to trace the same component across footprint, schematic symbol, manufacturer part number, board position, and supplier link, then end on the footer scope statement: `Public identifier transmitter, not a security key. No fabrication, measured acoustics, human work hours or grant approval claimed.`
