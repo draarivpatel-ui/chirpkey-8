@@ -9,7 +9,7 @@
     "node": ">=22"
   },
   "scripts": {
-    "test": "node --test test.mjs fsk-lab.test.mjs",
+    "test": "node --test test.mjs fsk-lab.test.mjs social-metadata.test.mjs",
     "check": "node tools/generate.mjs --check && npm test",
     "browser:check": "node scripts/browser-check.mjs"
   }
